@@ -1435,7 +1435,7 @@ ConfigOverrideItemMaxQuantity=(ItemClassString="PrimalItemResource_Stone_C",Quan
 Replaces or extends the loot of a supply crate, beacon or other loot source. One line per crate class.
 
 ```ini
-ConfigOverrideSupplyCrateItems=(SupplyCrateClassString="SupplyCrate_Level03_C",MinItemSets=1,MaxItemSets=1,NumItemSetsPower=1.0,bSetsRandomWithoutReplacement=true,ItemSets=((MinNumItems=2,MaxNumItems=3,NumItemsPower=1.0,SetWeight=1.0,bItemsRandomWithoutReplacement=true,ItemEntries=((EntryWeight=1.0,ItemClassStrings=("PrimalItemResource_MetalIngot_C"),ItemsWeights=(1.0),MinQuantity=10,MaxQuantity=20,MinQuality=1.0,MaxQuality=1.0,bForceBlueprint=false,ChanceToBeBlueprintOverride=0.0)))))
+ConfigOverrideSupplyCrateItems=(SupplyCrateClassString="SupplyCrate_Level03_C",MinItemSets=1,MaxItemSets=1,NumItemSetsPower=1,bSetsRandomWithoutReplacement=true,ItemSets=((MinNumItems=2,MaxNumItems=3,NumItemsPower=1.0,SetWeight=1.0,bItemsRandomWithoutReplacement=true,ItemEntries=((EntryWeight=1.0,ItemClassStrings=("PrimalItemResource_MetalIngot_C"),ItemsWeights=(1.0),MinQuantity=10,MaxQuantity=20,MinQuality=1.0,MaxQuality=1.0,bForceBlueprint=false,ChanceToBeBlueprintOverride=0.0)))))
 ```
 
 #### `ConfigSupplyCrateItemsOverride`
@@ -1445,7 +1445,7 @@ ConfigOverrideSupplyCrateItems=(SupplyCrateClassString="SupplyCrate_Level03_C",M
 | `SupplyCrateClassString` | string |  | Class name of the supply crate or loot source to change, with the `_C` suffix (for example `SupplyCrate_Level03_C`). |
 | `MinItemSets` | int |  | Fewest item sets the crate rolls. |
 | `MaxItemSets` | int |  | Most item sets the crate rolls. |
-| `NumItemSetsPower` | int |  | Shapes the roll between `MinItemSets` and `MaxItemSets`: 1 is even; higher values favour fewer sets. |
+| `NumItemSetsPower` | int |  | Shapes the roll between `MinItemSets` and `MaxItemSets`, as a whole number: 1 is even; higher values favour fewer sets. |
 | `bSetsRandomWithoutReplacement` | bool |  | When true, an item set is rolled at most once per crate. |
 | `ItemSets` | list of [`SupplyCrateItemSet`](#supplycrateitemset) |  | The crate's item sets: a list of `SupplyCrateItemSet` structs. |
 | `bAppendItemSets` | bool |  | When true, the item sets are added to the crate's own; otherwise they replace them. |

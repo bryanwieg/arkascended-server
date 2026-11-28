@@ -44,7 +44,7 @@ Applies to server version 98.9 (Steam build 26749470). How to read this page: [S
 | [`ConfigOverrideItemMaxQuantity`](#configoverrideitemmaxquantity) | list of [`ConfigMaxItemQuantityOverride`](list-settings.md#configoverrideitemmaxquantity) = (empty) |  |
 | [`ConfigOverrideSupplyCrateItems`](#configoverridesupplycrateitems) | list of [`ConfigSupplyCrateItemsOverride`](list-settings.md#configoverridesupplycrateitems) = (empty) |  |
 | [`ConfigSettingsModifiedTraitEffectiveness`](#configsettingsmodifiedtraiteffectiveness) | map = (empty) |  |
-| [`ConfigSettingsModifiedTraitEffectiveness_Key`](#configsettingsmodifiedtraiteffectivenesskey) | name = — |  |
+| [`ConfigSettingsModifiedTraitEffectiveness_Key`](#configsettingsmodifiedtraiteffectiveness_key) | name = — |  |
 | [`CosmoWeaponAmmoReloadAmount`](#cosmoweaponammoreloadamount-gameini) (also GUS) | int = 0 | ↑ ammo per reload |
 | [`CraftingSkillBonusMultiplier`](#craftingskillbonusmultiplier) | float = 1 | ↑ crafting skill bonus |
 | [`CustomRecipeEffectivenessMultiplier`](#customrecipeeffectivenessmultiplier) | float = 1 | ↑ custom recipe effectiveness |

@@ -209,7 +209,7 @@ All keys, alphabetically: [Key index](#key-index).
 | [`ConfigOverrideNPCSpawnEntriesContainer`](creatures-spawns-stats.md#configoverridenpcspawnentriescontainer) | Game.ini | [Creatures, spawns & stats](creatures-spawns-stats.md) |
 | [`ConfigOverrideSupplyCrateItems`](items-crafting-loot.md#configoverridesupplycrateitems) | Game.ini | [Items, crafting & loot](items-crafting-loot.md) |
 | [`ConfigSettingsModifiedTraitEffectiveness`](items-crafting-loot.md#configsettingsmodifiedtraiteffectiveness) | Game.ini | [Items, crafting & loot](items-crafting-loot.md) |
-| [`ConfigSettingsModifiedTraitEffectiveness_Key`](items-crafting-loot.md#configsettingsmodifiedtraiteffectivenesskey) | Game.ini | [Items, crafting & loot](items-crafting-loot.md) |
+| [`ConfigSettingsModifiedTraitEffectiveness_Key`](items-crafting-loot.md#configsettingsmodifiedtraiteffectiveness_key) | Game.ini | [Items, crafting & loot](items-crafting-loot.md) |
 | [`ConfigSubtractNPCSpawnEntriesContainer`](creatures-spawns-stats.md#configsubtractnpcspawnentriescontainer) | Game.ini | [Creatures, spawns & stats](creatures-spawns-stats.md) |
 | [`CosmeticWhitelistOverride`](server-mods-urls.md#cosmeticwhitelistoverride) | GUS | [Server, mods & URLs](server-mods-urls.md) |
 | [`CosmoWeaponAmmoReloadAmount`](items-crafting-loot.md#cosmoweaponammoreloadamount) | GUS | [Items, crafting & loot](items-crafting-loot.md) |
@@ -436,8 +436,8 @@ All keys, alphabetically: [Key index](#key-index).
 | [`MaxStructuresInSmallRadius`](structures-building.md#maxstructuresinsmallradius) | GUS | [Structures & building](structures-building.md) |
 | [`MaxStructuresToAllowForPickupOverride`](structures-building.md#maxstructurestoallowforpickupoverride) | Game.ini | [Structures & building](structures-building.md) |
 | [`MaxTamedDinos`](taming-tame-limits.md#maxtameddinos) | GUS | [Taming & tame limits](taming-tame-limits.md) |
-| [`MaxTamedDinos_SoftTameLimit`](taming-tame-limits.md#maxtameddinossofttamelimit) | GUS | [Taming & tame limits](taming-tame-limits.md) |
-| [`MaxTamedDinos_SoftTameLimit_CountdownForDeletionDuration`](taming-tame-limits.md#maxtameddinossofttamelimitcountdownfordeletionduration) | GUS | [Taming & tame limits](taming-tame-limits.md) |
+| [`MaxTamedDinos_SoftTameLimit`](taming-tame-limits.md#maxtameddinos_softtamelimit) | GUS | [Taming & tame limits](taming-tame-limits.md) |
+| [`MaxTamedDinos_SoftTameLimit_CountdownForDeletionDuration`](taming-tame-limits.md#maxtameddinos_softtamelimit_countdownfordeletionduration) | GUS | [Taming & tame limits](taming-tame-limits.md) |
 | [`MaxTribeLogs`](tribes-players.md#maxtribelogs) | Game.ini | [Tribes & players](tribes-players.md) |
 | [`MaxTribesPerAlliance`](tribes-players.md#maxtribesperalliance) | Game.ini | [Tribes & players](tribes-players.md) |
 | [`MaxTributeCharacters`](transfers-cluster.md#maxtributecharacters) | GUS | [Transfers & cluster](transfers-cluster.md) |
@@ -452,7 +452,7 @@ All keys, alphabetically: [Key index](#key-index).
 | [`MinimumTimebetweeninventoryRetrieval`](items-crafting-loot.md#minimumtimebetweeninventoryretrieval) | Game.ini | [Items, crafting & loot](items-crafting-loot.md) |
 | [`ModValidationFailureWarnings`](chat-ui-admin.md#modvalidationfailurewarnings) | Game.ini | [Chat, UI & admin](chat-ui-admin.md) |
 | [`MutagenLevelBoost`](breeding-imprinting.md#mutagenlevelboost) | Game.ini | [Breeding & imprinting](breeding-imprinting.md) |
-| [`MutagenLevelBoost_Bred`](breeding-imprinting.md#mutagenlevelboostbred) | Game.ini | [Breeding & imprinting](breeding-imprinting.md) |
+| [`MutagenLevelBoost_Bred`](breeding-imprinting.md#mutagenlevelboost_bred) | Game.ini | [Breeding & imprinting](breeding-imprinting.md) |
 | [`NeedsPowerToActivateAquaticCompartments`](structures-building.md#needspowertoactivateaquaticcompartments) | GUS | [Structures & building](structures-building.md) |
 | [`bNeedsPowerToActivateAquaticCompartments`](structures-building.md#bneedspowertoactivateaquaticcompartments) | Game.ini | [Structures & building](structures-building.md) |
 | [`NetModBanlistOverride`](server-mods-urls.md#netmodbanlistoverride) | GUS | [Server, mods & URLs](server-mods-urls.md) |
@@ -483,11 +483,11 @@ All keys, alphabetically: [Key index](#key-index).
 | [`OxygenSwimSpeedStatMultiplier`](creatures-spawns-stats.md#oxygenswimspeedstatmultiplier) | GUS | [Creatures, spawns & stats](creatures-spawns-stats.md) |
 | [`bPassiveDefensesDamageRiderlessDinos`](structures-building.md#bpassivedefensesdamageriderlessdinos) | Game.ini | [Structures & building](structures-building.md) |
 | [`PassiveTameIntervalMultiplier`](taming-tame-limits.md#passivetameintervalmultiplier) | Game.ini | [Taming & tame limits](taming-tame-limits.md) |
-| [`PerLevelStatsMultiplier_DinoTamed`](xp-levels.md#perlevelstatsmultiplierdinotamed) | Game.ini | [XP & levels](xp-levels.md) |
-| [`PerLevelStatsMultiplier_DinoTamed_Add`](xp-levels.md#perlevelstatsmultiplierdinotamedadd) | Game.ini | [XP & levels](xp-levels.md) |
-| [`PerLevelStatsMultiplier_DinoTamed_Affinity`](xp-levels.md#perlevelstatsmultiplierdinotamedaffinity) | Game.ini | [XP & levels](xp-levels.md) |
-| [`PerLevelStatsMultiplier_DinoWild`](xp-levels.md#perlevelstatsmultiplierdinowild) | Game.ini | [XP & levels](xp-levels.md) |
-| [`PerLevelStatsMultiplier_Player`](xp-levels.md#perlevelstatsmultiplierplayer) | Game.ini | [XP & levels](xp-levels.md) |
+| [`PerLevelStatsMultiplier_DinoTamed`](xp-levels.md#perlevelstatsmultiplier_dinotamed) | Game.ini | [XP & levels](xp-levels.md) |
+| [`PerLevelStatsMultiplier_DinoTamed_Add`](xp-levels.md#perlevelstatsmultiplier_dinotamed_add) | Game.ini | [XP & levels](xp-levels.md) |
+| [`PerLevelStatsMultiplier_DinoTamed_Affinity`](xp-levels.md#perlevelstatsmultiplier_dinotamed_affinity) | Game.ini | [XP & levels](xp-levels.md) |
+| [`PerLevelStatsMultiplier_DinoWild`](xp-levels.md#perlevelstatsmultiplier_dinowild) | Game.ini | [XP & levels](xp-levels.md) |
+| [`PerLevelStatsMultiplier_Player`](xp-levels.md#perlevelstatsmultiplier_player) | Game.ini | [XP & levels](xp-levels.md) |
 | [`PerPlatformMaxStructuresMultiplier`](structures-building.md#perplatformmaxstructuresmultiplier) | GUS | [Structures & building](structures-building.md) |
 | [`PersonalTamedDinosSaddleStructureCost`](taming-tame-limits.md#personaltameddinossaddlestructurecost) | GUS | [Taming & tame limits](taming-tame-limits.md) |
 | [`PhotoModeRangeLimit`](chat-ui-admin.md#photomoderangelimit) | Game.ini | [Chat, UI & admin](chat-ui-admin.md) |

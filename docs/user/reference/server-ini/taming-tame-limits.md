@@ -13,8 +13,8 @@ Applies to server version 98.9 (Steam build 26749470). How to read this page: [S
 | [`ForceExploitedTameDeletion`](#forceexploitedtamedeletion) | bool = False | Exploited tame deletion forced |
 | [`MaxPersonalTamedDinos`](#maxpersonaltameddinos) | int = 250 | ↑ personal tame cap |
 | [`MaxTamedDinos`](#maxtameddinos) | float = 5000 | ↑ server tame cap |
-| [`MaxTamedDinos_SoftTameLimit`](#maxtameddinossofttamelimit) | int = 5000 | ↑ max tamed dinos soft tame limit |
-| [`MaxTamedDinos_SoftTameLimit_CountdownForDeletionDuration`](#maxtameddinossofttamelimitcountdownfordeletionduration) | int = 604800 | ↑ time before over-limit tames are deleted |
+| [`MaxTamedDinos_SoftTameLimit`](#maxtameddinos_softtamelimit) | int = 5000 | ↑ max tamed dinos soft tame limit |
+| [`MaxTamedDinos_SoftTameLimit_CountdownForDeletionDuration`](#maxtameddinos_softtamelimit_countdownfordeletionduration) | int = 604800 | ↑ time before over-limit tames are deleted |
 | [`PersonalTamedDinosSaddleStructureCost`](#personaltameddinossaddlestructurecost) | int = 0 | ↑ tame-limit cost of saddle structures |
 | [`TamingSpeedMultiplier`](#tamingspeedmultiplier) | float = 1 | ↑ taming speed |
 

@@ -35,11 +35,11 @@ Applies to server version 98.9 (Steam build 26749470). How to read this page: [S
 | [`OverrideMaxExperiencePointsPlayer`](#overridemaxexperiencepointsplayer) | int = 0 | ↑ player XP cap |
 | [`OverrideNamedEngramEntries`](#overridenamedengramentries) | list of [`EngramEntryOverride`](list-settings.md#overrideengramentries-overridenamedengramentries) = (empty) |  |
 | [`OverridePlayerLevelEngramPoints`](#overrideplayerlevelengrampoints) | list of numbers = (empty): One number per line, one line per level from level 1: `OverridePlayerLevelEngramPoints=5` on the first line gives 5 engram points for level 1, the next line sets level 2, and so on. |  |
-| [`PerLevelStatsMultiplier_DinoTamed`](#perlevelstatsmultiplierdinotamed) | float[12] = [0]=0.2, [8]=0.17; others 0 | ↑ stat gain per level |
-| [`PerLevelStatsMultiplier_DinoTamed_Add`](#perlevelstatsmultiplierdinotamedadd) | float[12] = [0]=0.14, [8]=0.14; others 0 | ↑ stat gain per level |
-| [`PerLevelStatsMultiplier_DinoTamed_Affinity`](#perlevelstatsmultiplierdinotamedaffinity) | float[12] = [0]=0.44, [8]=0.44; others 0 | ↑ stat gain per level |
-| [`PerLevelStatsMultiplier_DinoWild`](#perlevelstatsmultiplierdinowild) | float[12] = all 0 | ↑ stat gain per level |
-| [`PerLevelStatsMultiplier_Player`](#perlevelstatsmultiplierplayer) | float[12] = all 0 | ↑ stat gain per level |
+| [`PerLevelStatsMultiplier_DinoTamed`](#perlevelstatsmultiplier_dinotamed) | float[12] = [0]=0.2, [8]=0.17; others 0 | ↑ stat gain per level |
+| [`PerLevelStatsMultiplier_DinoTamed_Add`](#perlevelstatsmultiplier_dinotamed_add) | float[12] = [0]=0.14, [8]=0.14; others 0 | ↑ stat gain per level |
+| [`PerLevelStatsMultiplier_DinoTamed_Affinity`](#perlevelstatsmultiplier_dinotamed_affinity) | float[12] = [0]=0.44, [8]=0.44; others 0 | ↑ stat gain per level |
+| [`PerLevelStatsMultiplier_DinoWild`](#perlevelstatsmultiplier_dinowild) | float[12] = all 0 | ↑ stat gain per level |
+| [`PerLevelStatsMultiplier_Player`](#perlevelstatsmultiplier_player) | float[12] = all 0 | ↑ stat gain per level |
 | [`PlayerBaseStatMultipliers`](#playerbasestatmultipliers) | float[12] = all 0 | ↑ base stat |
 | [`SpecialXPMultiplier`](#specialxpmultiplier) | float = 1 | ↑ XP gained |
 | [`TamedKillXPMultiplier`](#tamedkillxpmultiplier) | float = 1 | ↑ XP gained |

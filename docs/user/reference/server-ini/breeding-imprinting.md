@@ -30,7 +30,7 @@ Applies to server version 98.9 (Steam build 26749470). How to read this page: [S
 | [`MatingIntervalMultiplier`](#matingintervalmultiplier) | float = 1 | ↑ wait between matings |
 | [`MatingSpeedMultiplier`](#matingspeedmultiplier) | float = 1 | ↑ speed |
 | [`MutagenLevelBoost`](#mutagenlevelboost) | int[12] = [0]=5, [1]=5, [7]=5, [8]=5; others 0 | ↑ levels per stat from Mutagen |
-| [`MutagenLevelBoost_Bred`](#mutagenlevelboostbred) | int[12] = [0]=1, [1]=1, [7]=1, [8]=1; others 0 | ↑ levels per stat from Mutagen (bred) |
+| [`MutagenLevelBoost_Bred`](#mutagenlevelboost_bred) | int[12] = [0]=1, [1]=1, [7]=1, [8]=1; others 0 | ↑ levels per stat from Mutagen (bred) |
 | [`PoopIntervalMultiplier`](#poopintervalmultiplier) | float = 1 | ↑ time between poops |
 | [`bPreventTekChemBenchBabies`](#bpreventtekchembenchbabies) (also GUS) | bool = False | Tek chem bench babies blocked |
 | [`ServerGeneTraitSpawnRateMultiplier`](#servergenetraitspawnratemultiplier) | float = 1 | ↑ server gene trait spawn rate |

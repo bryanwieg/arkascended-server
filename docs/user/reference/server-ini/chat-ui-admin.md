@@ -1,84 +1,450 @@
 # Chat, UI & admin
 
-Applies to server version 98.9 (Steam build 26749470). How to read the tables: [Server INI settings](README.md#reading-this-reference).
+Applies to server version 98.9 (Steam build 26749470). How to read this page: [Server INI settings](README.md#reading-this-reference).
 
 **GameUserSettings.ini `[ServerSettings]`**
 
-| Key | Conf. | Type = default | Written | Raising changes | Raised / True | Lowered / False |
-|---|---|---|---|---|---|---|
-| `AdminLogging` [†](#note-gus-adminlogging) | ✔ | bool = False |  | switch | On: admin logging | Off |
-| `AllowHideDamageSourceFromLogs` [†](#note-gus-allowhidedamagesourcefromlogs) | ✔ | bool = True | yes | switch | Hide damage source from logs allowed | Hide damage source from logs not allowed |
-| `AllowHitMarkers` [†](#note-gus-allowhitmarkers) | ✔ | bool = True | yes | switch | Hit markers allowed | Hit markers not allowed |
-| `AllowSharedConnections` [†](#note-gus-allowsharedconnections) | ✗ | bool = True |  | switch | Shared connections allowed | Shared connections not allowed |
-| `AllowThirdPersonPlayer` [†](#note-gus-allowthirdpersonplayer) | ✔ | bool = True | yes | switch | Third person player allowed | Third person player not allowed |
-| `AlwaysNotifyPlayerLeft` | ✗ | bool = False |  | switch | On: always notify player left | Off |
-| `AutoSavePeriodMinutes` [†](#note-gus-autosaveperiodminutes) | ✔ | float = 15 | yes | ↑ time between saves | Saves less often (more progress lost on crash) | Saves more often |
-| `ChatLogFileSplitIntervalSeconds` | ✗ | int = 45 |  | ↑ chat log file split interval seconds | Longer | Shorter |
-| `ChatLogFlushIntervalSeconds` | ✗ | int = 15 |  | ↑ chat log flush interval seconds | Longer | Shorter |
-| `ChatLogMaxAgeInDays` | ✗ | int = 5 |  | ↑ chat log max age in days | Longer | Shorter |
-| `DontAlwaysNotifyPlayerJoined` [†](#note-gus-dontalwaysnotifyplayerjoined) | ✗ | bool = False |  | switch | Don't always notify player joined | Always notify player joined |
-| `DontRestoreBackup` | ✗ | bool = False |  | switch | Don't restore backup | Restore backup |
-| `bFilterChat` [†](#note-gus-bfilterchat) | ✔ | bool = False |  | switch | On: filter chat | Off |
-| `GlobalVoiceChat` [†](#note-gus-globalvoicechat) | ✔ | bool = False |  | switch | Voice heard server-wide | Proximity voice chat |
-| `LogChatMessages` | ✗ | bool = False |  | switch | On: log chat messages | Off |
-| `ProximityChat` [†](#note-gus-proximitychat) | ✔ | bool = False |  | switch | On: proximity chat | Off |
-| `ProximityChatInnerRadius` [†](#note-gus-proximitychatinnerradius) | ✔ | float = 500 |  | ↑ proximity chat inner radius | Larger area | Smaller area |
-| `ProximityChatOuterRadius` [†](#note-gus-proximitychatouterradius) | ✔ | float = 5000 |  | ↑ proximity chat outer radius | Larger area | Smaller area |
-| `RCONEnabled` | ✗ | bool = False |  | switch | On: RCON enabled | Off |
-| `RCONPort` | ✗ | int = 27020 | yes | port | RCON listens on this TCP port (set from RCON_PORT) | — |
-| `RCONServerGameLogBuffer` | ✔ lim | float = 600 | yes | ↑ log lines kept for RCON | More game-log lines available to RCON | Fewer |
-| `ServerCrosshair` [†](#note-gus-servercrosshair) | ✔ | bool = True | yes | switch | On: server crosshair | Off |
-| `ServerForceNoHUD` [†](#note-gus-serverforcenohud) | ✔ | bool = False |  | switch | On: server force no HUD | Off |
-| `ShowFloatingDamageText` [†](#note-gus-showfloatingdamagetext) | ✔ | bool = False |  | switch | Floating damage text shown | Floating damage text hidden |
-| `ShowMapPlayerLocation` [†](#note-gus-showmapplayerlocation) | ✔ | bool = True | yes | switch | Map player location shown | Map player location hidden |
-| `UpdateAllowedCheatersInterval` | ✗ | float = 600 |  | ↑ update allowed cheaters interval | Longer | Shorter |
-| `UseCharacterTracker` [†](#note-gus-usecharactertracker) | ✔ | bool = True |  | switch | Use character tracker | Don't use character tracker |
-
-Notes:
-
-- <a id="note-gus-adminlogging"></a>`AdminLogging`: When on, admin commands are logged.
-- <a id="note-gus-allowhidedamagesourcefromlogs"></a>`AllowHideDamageSourceFromLogs`: When on, the damage source can be hidden.
-- <a id="note-gus-allowhitmarkers"></a>`AllowHitMarkers`: When on, hit markers are sent to the attacker.
-- <a id="note-gus-allowsharedconnections"></a>`AllowSharedConnections`: Load not confirmed.
-- <a id="note-gus-allowthirdpersonplayer"></a>`AllowThirdPersonPlayer`: Off restricts players to first-person view.
-- <a id="note-gus-autosaveperiodminutes"></a>`AutoSavePeriodMinutes`: World save when elapsed minutes reach this.
-- <a id="note-gus-dontalwaysnotifyplayerjoined"></a>`DontAlwaysNotifyPlayerJoined`: Load not confirmed.
-- <a id="note-gus-bfilterchat"></a>`bFilterChat`: When on, chat is filtered for bad words.
-- <a id="note-gus-globalvoicechat"></a>`GlobalVoiceChat`: True = voice is heard server-wide, False = proximity voice.
-- <a id="note-gus-proximitychat"></a>`ProximityChat`: When on, text chat is proximity-based.
-- <a id="note-gus-proximitychatinnerradius"></a>`ProximityChatInnerRadius`: Voice range: full volume within this distance.
-- <a id="note-gus-proximitychatouterradius"></a>`ProximityChatOuterRadius`: Voice range: inaudible beyond this distance.
-- <a id="note-gus-servercrosshair"></a>`ServerCrosshair`: When on, the crosshair is drawn.
-- <a id="note-gus-serverforcenohud"></a>`ServerForceNoHUD`: When on, players get no HUD.
-- <a id="note-gus-showfloatingdamagetext"></a>`ShowFloatingDamageText`: When on, damage numbers are sent to the attacker.
-- <a id="note-gus-showmapplayerlocation"></a>`ShowMapPlayerLocation`: When on, players see their own position on the map.
-- <a id="note-gus-usecharactertracker"></a>`UseCharacterTracker`: Enables the character tracker (tracked creatures and waypoints). Can also be toggled at runtime by an admin command.
+| Key | Type = default | Effect |
+|---|---|---|
+| [`AdminLogging`](#adminlogging) | bool = False | On: admin logging |
+| [`AllowHideDamageSourceFromLogs`](#allowhidedamagesourcefromlogs) | bool = True | Hide damage source from logs allowed |
+| [`AllowHitMarkers`](#allowhitmarkers) | bool = True | Hit markers allowed |
+| [`AllowSharedConnections`](#allowsharedconnections) | bool = True | Shared connections allowed |
+| [`AllowThirdPersonPlayer`](#allowthirdpersonplayer) | bool = True | Third person player allowed |
+| [`AlwaysNotifyPlayerLeft`](#alwaysnotifyplayerleft) | bool = False | On: always notify player left |
+| [`AutoSavePeriodMinutes`](#autosaveperiodminutes) | float = 15 | ↑ time between saves |
+| [`ChatLogFileSplitIntervalSeconds`](#chatlogfilesplitintervalseconds) | int = 45 | ↑ chat log file split interval seconds |
+| [`ChatLogFlushIntervalSeconds`](#chatlogflushintervalseconds) | int = 15 | ↑ chat log flush interval seconds |
+| [`ChatLogMaxAgeInDays`](#chatlogmaxageindays) | int = 5 | ↑ chat log max age in days |
+| [`DontAlwaysNotifyPlayerJoined`](#dontalwaysnotifyplayerjoined) | bool = False | Don't always notify player joined |
+| [`DontRestoreBackup`](#dontrestorebackup) | bool = False | Don't restore backup |
+| [`bFilterChat`](#bfilterchat) | bool = False | On: filter chat |
+| [`GlobalVoiceChat`](#globalvoicechat) | bool = False | Voice heard server-wide |
+| [`LogChatMessages`](#logchatmessages) | bool = False | On: log chat messages |
+| [`ProximityChat`](#proximitychat) | bool = False | On: proximity chat |
+| [`ProximityChatInnerRadius`](#proximitychatinnerradius) | float = 500 | ↑ proximity chat inner radius |
+| [`ProximityChatOuterRadius`](#proximitychatouterradius) | float = 5000 | ↑ proximity chat outer radius |
+| [`RCONEnabled`](#rconenabled) | bool = False | On: RCON enabled |
+| [`RCONPort`](#rconport) | int = 27020 | port |
+| [`RCONServerGameLogBuffer`](#rconservergamelogbuffer) | float = 600 | ↑ log lines kept for RCON |
+| [`ServerCrosshair`](#servercrosshair) | bool = True | On: server crosshair |
+| [`ServerForceNoHUD`](#serverforcenohud) | bool = False | On: server force no HUD |
+| [`ShowFloatingDamageText`](#showfloatingdamagetext) | bool = False | Floating damage text shown |
+| [`ShowMapPlayerLocation`](#showmapplayerlocation) | bool = True | Map player location shown |
+| [`UpdateAllowedCheatersInterval`](#updateallowedcheatersinterval) | float = 600 | ↑ update allowed cheaters interval |
+| [`UseCharacterTracker`](#usecharactertracker) | bool = True | Use character tracker |
 
 **Game.ini `[/Script/ShooterGame.ShooterGameMode]`**
 
-| Key | Conf. | Type = default | Raising changes | Raised / True | Lowered / False |
-|---|---|---|---|---|---|
-| `bAllowChatFromDeadNonAdmins` [†](#note-game-ballowchatfromdeadnonadmins) | ✔ | bool = True | switch | Chat from dead non admins allowed | Chat from dead non admins not allowed |
-| `CheatTeleportLocations` |  | list of [`CheatTeleportLocation`](list-settings.md#cheatteleportlocations) = (TeleportName="testpoi1",TeleportLocation=(X=42069.0,Y=42069.0,Z=42069.0)) |  |  |  |
-| `bDisableBuffSavePlayerDataOnSaveWorld` [†](#note-game-bdisablebuffsaveplayerdataonsaveworld) | ✔ | bool = False | switch | Buff save player data on save world off | Buff save player data on save world on |
-| `bDisablePhotoMode` [†](#note-game-bdisablephotomode) | ✔ | bool = False | switch | Photo mode off | Photo mode on |
-| `bDoAutomatedModValidationModeration` [†](#note-game-bdoautomatedmodvalidationmoderation) | ✗ | bool = False | switch | On: do automated mod validation moderation | Off |
-| `bFailedWaterDinoSpawnLogEnabled` [†](#note-game-bfailedwaterdinospawnlogenabled) | ✔ | bool = False | switch | On: failed water dino spawn log enabled | Off |
-| `bGameplayLogEnabled` | ✗ | bool = False | switch | On: gameplay log enabled | Off |
-| `ModValidationFailureWarnings` | ✗ | int = 1 | ↑ warnings before action | More warnings before mod-validation action | Fewer |
-| `PhotoModeRangeLimit` [†](#note-game-photomoderangelimit) | ✔ | float = 3000 | ↑ photo mode range limit | Larger area | Smaller area |
-| `RTSMaxRangeFromPlayerCharacterScale` [†](#note-game-rtsmaxrangefromplayercharacterscale) | ✔ | float = 1 | ↑ RTS max range from player character scale | Larger area | Smaller area |
-| `RTSModeNumSelectableDinosScale` | ✗ | float = 1 | ↑ RTS mode num selectable dinos scale | More / stronger | Less / weaker |
-| `bServerGameLogEnabled` [†](#note-game-bservergamelogenabled) | ✔ | bool = False | switch | On: server game log enabled | Off |
-| `bShowCreativeMode` | ✗ | bool = False | switch | Creative mode shown | Creative mode hidden |
+| Key | Type = default | Effect |
+|---|---|---|
+| [`bAllowChatFromDeadNonAdmins`](#ballowchatfromdeadnonadmins) | bool = True | Chat from dead non admins allowed |
+| [`CheatTeleportLocations`](#cheatteleportlocations) | list of [`CheatTeleportLocation`](list-settings.md#cheatteleportlocations) = (TeleportName="testpoi1",TeleportLocation=(X=42069.0,Y=42069.0,Z=42069.0)) |  |
+| [`bDisableBuffSavePlayerDataOnSaveWorld`](#bdisablebuffsaveplayerdataonsaveworld) | bool = False | Buff save player data on save world off |
+| [`bDisablePhotoMode`](#bdisablephotomode) | bool = False | Photo mode off |
+| [`bDoAutomatedModValidationModeration`](#bdoautomatedmodvalidationmoderation) | bool = False | On: do automated mod validation moderation |
+| [`bFailedWaterDinoSpawnLogEnabled`](#bfailedwaterdinospawnlogenabled) | bool = False | On: failed water dino spawn log enabled |
+| [`bGameplayLogEnabled`](#bgameplaylogenabled) | bool = False | On: gameplay log enabled |
+| [`ModValidationFailureWarnings`](#modvalidationfailurewarnings) | int = 1 | ↑ warnings before action |
+| [`PhotoModeRangeLimit`](#photomoderangelimit) | float = 3000 | ↑ photo mode range limit |
+| [`RTSMaxRangeFromPlayerCharacterScale`](#rtsmaxrangefromplayercharacterscale) | float = 1 | ↑ RTS max range from player character scale |
+| [`RTSModeNumSelectableDinosScale`](#rtsmodenumselectabledinosscale) | float = 1 | ↑ RTS mode num selectable dinos scale |
+| [`bServerGameLogEnabled`](#bservergamelogenabled) | bool = False | On: server game log enabled |
+| [`bShowCreativeMode`](#bshowcreativemode) | bool = False | Creative mode shown |
 
-Notes:
+## Key details
 
-- <a id="note-game-ballowchatfromdeadnonadmins"></a>`bAllowChatFromDeadNonAdmins`: When on, dead players (non-admins) may still chat.
-- <a id="note-game-bdisablebuffsaveplayerdataonsaveworld"></a>`bDisableBuffSavePlayerDataOnSaveWorld`: Companion buffs: when on, buff data isn't saved with the player on world save.
-- <a id="note-game-bdisablephotomode"></a>`bDisablePhotoMode`: When on, photo mode is off.
-- <a id="note-game-bdoautomatedmodvalidationmoderation"></a>`bDoAutomatedModValidationModeration`: Not applied when set in Game.ini.
-- <a id="note-game-bfailedwaterdinospawnlogenabled"></a>`bFailedWaterDinoSpawnLogEnabled`: When on, failed water-creature spawns are logged.
-- <a id="note-game-photomoderangelimit"></a>`PhotoModeRangeLimit`: Photo mode drone / targeting: max range; 0 = unlimited.
-- <a id="note-game-rtsmaxrangefromplayercharacterscale"></a>`RTSMaxRangeFromPlayerCharacterScale`: Divides the RTS command range falloff; 0 or less disables the range check.
-- <a id="note-game-bservergamelogenabled"></a>`bServerGameLogEnabled`: When on, events are written to the server game log (also on with -servergamelog).
+### `AdminLogging`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: On: admin logging
+- False: Off
+- Note: When on, admin commands are logged.
+
+### `AllowHideDamageSourceFromLogs`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = True (written by ARK)
+- Confirmed: ✔
+- True: Hide damage source from logs allowed
+- False: Hide damage source from logs not allowed
+- Note: When on, the damage source can be hidden.
+
+### `AllowHitMarkers`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = True (written by ARK)
+- Confirmed: ✔
+- True: Hit markers allowed
+- False: Hit markers not allowed
+- Note: When on, hit markers are sent to the attacker.
+
+### `AllowSharedConnections`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = True
+- Confirmed: ✗
+- True: Shared connections allowed
+- False: Shared connections not allowed
+- Note: Load not confirmed.
+
+### `AllowThirdPersonPlayer`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = True (written by ARK)
+- Confirmed: ✔
+- True: Third person player allowed
+- False: Third person player not allowed
+- Note: Off restricts players to first-person view.
+
+### `AlwaysNotifyPlayerLeft`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: On: always notify player left
+- False: Off
+
+### `AutoSavePeriodMinutes`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: float = 15 (written by ARK)
+- Confirmed: ✔
+- Raising changes: ↑ time between saves
+- Raised: Saves less often (more progress lost on crash)
+- Lowered: Saves more often
+- Note: World save when elapsed minutes reach this.
+
+### `ChatLogFileSplitIntervalSeconds`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: int = 45
+- Confirmed: ✗
+- Raising changes: ↑ chat log file split interval seconds
+- Raised: Longer
+- Lowered: Shorter
+
+### `ChatLogFlushIntervalSeconds`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: int = 15
+- Confirmed: ✗
+- Raising changes: ↑ chat log flush interval seconds
+- Raised: Longer
+- Lowered: Shorter
+
+### `ChatLogMaxAgeInDays`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: int = 5
+- Confirmed: ✗
+- Raising changes: ↑ chat log max age in days
+- Raised: Longer
+- Lowered: Shorter
+
+### `DontAlwaysNotifyPlayerJoined`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: Don't always notify player joined
+- False: Always notify player joined
+- Note: Load not confirmed.
+
+### `DontRestoreBackup`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: Don't restore backup
+- False: Restore backup
+
+### `bFilterChat`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: On: filter chat
+- False: Off
+- Note: When on, chat is filtered for bad words.
+
+### `GlobalVoiceChat`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Voice heard server-wide
+- False: Proximity voice chat
+- Note: True = voice is heard server-wide, False = proximity voice.
+
+### `LogChatMessages`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: On: log chat messages
+- False: Off
+
+### `ProximityChat`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: On: proximity chat
+- False: Off
+- Note: When on, text chat is proximity-based.
+
+### `ProximityChatInnerRadius`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: float = 500
+- Confirmed: ✔
+- Raising changes: ↑ proximity chat inner radius
+- Raised: Larger area
+- Lowered: Smaller area
+- Note: Voice range: full volume within this distance.
+
+### `ProximityChatOuterRadius`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: float = 5000
+- Confirmed: ✔
+- Raising changes: ↑ proximity chat outer radius
+- Raised: Larger area
+- Lowered: Smaller area
+- Note: Voice range: inaudible beyond this distance.
+
+### `RCONEnabled`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: On: RCON enabled
+- False: Off
+
+### `RCONPort`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: int = 27020 (written by ARK)
+- Confirmed: ✗
+- Raising changes: port
+- Raised: RCON listens on this TCP port (set from RCON_PORT)
+- Lowered: —
+
+### `RCONServerGameLogBuffer`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: float = 600 (written by ARK)
+- Confirmed: ✔ lim
+- Raising changes: ↑ log lines kept for RCON
+- Raised: More game-log lines available to RCON
+- Lowered: Fewer
+
+### `ServerCrosshair`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = True (written by ARK)
+- Confirmed: ✔
+- True: On: server crosshair
+- False: Off
+- Note: When on, the crosshair is drawn.
+
+### `ServerForceNoHUD`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: On: server force no HUD
+- False: Off
+- Note: When on, players get no HUD.
+
+### `ShowFloatingDamageText`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Floating damage text shown
+- False: Floating damage text hidden
+- Note: When on, damage numbers are sent to the attacker.
+
+### `ShowMapPlayerLocation`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = True (written by ARK)
+- Confirmed: ✔
+- True: Map player location shown
+- False: Map player location hidden
+- Note: When on, players see their own position on the map.
+
+### `UpdateAllowedCheatersInterval`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: float = 600
+- Confirmed: ✗
+- Raising changes: ↑ update allowed cheaters interval
+- Raised: Longer
+- Lowered: Shorter
+
+### `UseCharacterTracker`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = True
+- Confirmed: ✔
+- True: Use character tracker
+- False: Don't use character tracker
+- Note: Enables the character tracker (tracked creatures and waypoints). Can also be toggled at runtime by an admin command.
+
+### `bAllowChatFromDeadNonAdmins`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = True
+- Confirmed: ✔
+- True: Chat from dead non admins allowed
+- False: Chat from dead non admins not allowed
+- Note: When on, dead players (non-admins) may still chat.
+
+### `CheatTeleportLocations`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: list of [`CheatTeleportLocation`](list-settings.md#cheatteleportlocations) = (TeleportName="testpoi1",TeleportLocation=(X=42069.0,Y=42069.0,Z=42069.0))
+
+### `bDisableBuffSavePlayerDataOnSaveWorld`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Buff save player data on save world off
+- False: Buff save player data on save world on
+- Note: Companion buffs: when on, buff data isn't saved with the player on world save.
+
+### `bDisablePhotoMode`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Photo mode off
+- False: Photo mode on
+- Note: When on, photo mode is off.
+
+### `bDoAutomatedModValidationModeration`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: On: do automated mod validation moderation
+- False: Off
+- Note: Not applied when set in Game.ini.
+
+### `bFailedWaterDinoSpawnLogEnabled`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: On: failed water dino spawn log enabled
+- False: Off
+- Note: When on, failed water-creature spawns are logged.
+
+### `bGameplayLogEnabled`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: On: gameplay log enabled
+- False: Off
+
+### `ModValidationFailureWarnings`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: int = 1
+- Confirmed: ✗
+- Raising changes: ↑ warnings before action
+- Raised: More warnings before mod-validation action
+- Lowered: Fewer
+
+### `PhotoModeRangeLimit`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 3000
+- Confirmed: ✔
+- Raising changes: ↑ photo mode range limit
+- Raised: Larger area
+- Lowered: Smaller area
+- Note: Photo mode drone / targeting: max range; 0 = unlimited.
+
+### `RTSMaxRangeFromPlayerCharacterScale`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 1
+- Confirmed: ✔
+- Raising changes: ↑ RTS max range from player character scale
+- Raised: Larger area
+- Lowered: Smaller area
+- Note: Divides the RTS command range falloff; 0 or less disables the range check.
+
+### `RTSModeNumSelectableDinosScale`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 1
+- Confirmed: ✗
+- Raising changes: ↑ RTS mode num selectable dinos scale
+- Raised: More / stronger
+- Lowered: Less / weaker
+
+### `bServerGameLogEnabled`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: On: server game log enabled
+- False: Off
+- Note: When on, events are written to the server game log (also on with -servergamelog).
+
+### `bShowCreativeMode`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: Creative mode shown
+- False: Creative mode hidden

@@ -1,58 +1,257 @@
 # Missions, outposts & hexagons
 
-Applies to server version 98.9 (Steam build 26749470). How to read the tables: [Server INI settings](README.md#reading-this-reference).
+Applies to server version 98.9 (Steam build 26749470). How to read this page: [Server INI settings](README.md#reading-this-reference).
 
 **GameUserSettings.ini `[ServerSettings]`**
 
-| Key | Conf. | Type = default | Written | Raising changes | Raised / True | Lowered / False |
-|---|---|---|---|---|---|---|
-| `EnforceMilestoneTaskOrder` | ✗ | bool = False |  | switch | On: enforce milestone task order | Off |
-| `MaxHexagonsPerCharacter` [†](#note-gus-maxhexagonspercharacter) | ✔ | int = 2000000000 |  | ↑ max hexagons per character | Higher limit | Lower limit |
-| `MaxHexagonsToAward` [†](#note-gus-maxhexagonstoaward) | ✔ | int = -1 |  | ↑ max hexagons to award | Higher limit | Lower limit |
-| `OfficialDisableGenesisMissions` | ✗ | bool = False |  | switch | On: official disable genesis missions | Off |
-| `OutpostSigilRewardMultiplier` [†](#note-gus-outpostsigilrewardmultiplier) | ✔ | float = 1 | yes | ↑ outpost sigil reward | More / higher | Less / lower |
-| `OverrideSecondsUntilBuriedTreasureAutoReveals` [†](#note-gus-overridesecondsuntilburiedtreasureautoreveals) | ✔ | int = 1209600 | yes | ↑ override seconds until buried treasure auto reveals | Longer | Shorter |
-
-Notes:
-
-- <a id="note-gus-maxhexagonspercharacter"></a>`MaxHexagonsPerCharacter`: Negative = no cap; otherwise hexagon balance is clamped to this.
-- <a id="note-gus-maxhexagonstoaward"></a>`MaxHexagonsToAward`: Negative = no cap; otherwise hexagons awarded are capped at this × HexagonRewardMultiplier.
-- <a id="note-gus-outpostsigilrewardmultiplier"></a>`OutpostSigilRewardMultiplier`: Lost Colony outposts: sigils distributed × this.
-- <a id="note-gus-overridesecondsuntilburiedtreasureautoreveals"></a>`OverrideSecondsUntilBuriedTreasureAutoReveals`: If > 0, seconds until a buried treasure reveals itself.
+| Key | Type = default | Effect |
+|---|---|---|
+| [`EnforceMilestoneTaskOrder`](#enforcemilestonetaskorder) | bool = False | On: enforce milestone task order |
+| [`MaxHexagonsPerCharacter`](#maxhexagonspercharacter) | int = 2000000000 | ↑ max hexagons per character |
+| [`MaxHexagonsToAward`](#maxhexagonstoaward) | int = -1 | ↑ max hexagons to award |
+| [`OfficialDisableGenesisMissions`](#officialdisablegenesismissions) | bool = False | On: official disable genesis missions |
+| [`OutpostSigilRewardMultiplier`](#outpostsigilrewardmultiplier) | float = 1 | ↑ outpost sigil reward |
+| [`OverrideSecondsUntilBuriedTreasureAutoReveals`](#overridesecondsuntilburiedtreasureautoreveals) | int = 1209600 | ↑ override seconds until buried treasure auto reveals |
 
 **Game.ini `[/Script/ShooterGame.ShooterGameMode]`**
 
-| Key | Conf. | Type = default | Raising changes | Raised / True | Lowered / False |
-|---|---|---|---|---|---|
-| `BaseHexagonRewardMultiplier` [†](#note-game-basehexagonrewardmultiplier) | ✔ | float = 1 | ↑ base hexagon reward | More / higher | Less / lower |
-| `bDisableGenesisMissions` [†](#note-game-bdisablegenesismissions) | ✔ | bool = False | switch | Genesis missions off | Genesis missions on |
-| `bDisableHexagonStore` [†](#note-game-bdisablehexagonstore) | ✔ | bool = False | switch | Hexagon store off | Hexagon store on |
-| `bDontEnforceMilestoneTaskOrder` | ✗ | bool = False | switch | Don't enforce milestone task order | Enforce milestone task order |
-| `HexagonCostMultiplier` [†](#note-game-hexagoncostmultiplier) | ✔ | float = 1 | ↑ cost | More expensive | Cheaper |
-| `HexagonRewardMultiplier` [†](#note-game-hexagonrewardmultiplier) | ✔ | float = 1 | ↑ hexagon reward | More / higher | Less / lower |
-| `bHexStoreAllowOnlyEngramTradeOption` [†](#note-game-bhexstoreallowonlyengramtradeoption) | ✔ | bool = False | switch | On: hex store allow only engram trade option | Off |
-| `MaxActiveCityOutposts` [†](#note-game-maxactivecityoutposts) | ✔ | int = 8 | ↑ max active city outposts | Higher limit | Lower limit |
-| `MaxActiveCityOutpostsSP` [†](#note-game-maxactivecityoutpostssp) | ✔ | int = 8 | ↑ max active city outposts SP | Higher limit | Lower limit |
-| `MaxActiveGenesisLandOutposts` [†](#note-game-maxactivegenesislandoutposts) | ✔ | int = 25 | ↑ max active genesis land outposts | Higher limit | Lower limit |
-| `MaxActiveOutposts` [†](#note-game-maxactiveoutposts) | ✔ | int = 14 | ↑ max active outposts | Higher limit | Lower limit |
-| `MaxActiveOutpostsSP` [†](#note-game-maxactiveoutpostssp) | ✔ | int = 14 | ↑ max active outposts SP | Higher limit | Lower limit |
-| `MaxHexagonsPerCharacter` (also GUS) [†](#note-game-maxhexagonspercharacter) | ✔ | int = 2000000000 | ↑ max hexagons per character | Higher limit | Lower limit |
-| `MaxHexagonsToAward` (also GUS) [†](#note-game-maxhexagonstoaward) | ✔ | int = -1 | ↑ max hexagons to award | Higher limit | Lower limit |
-| `bOutpostsNoInitialDinosSP` [†](#note-game-boutpostsnoinitialdinossp) | ✔ | bool = False | switch | On: outposts no initial dinos SP | Off |
+| Key | Type = default | Effect |
+|---|---|---|
+| [`BaseHexagonRewardMultiplier`](#basehexagonrewardmultiplier) | float = 1 | ↑ base hexagon reward |
+| [`bDisableGenesisMissions`](#bdisablegenesismissions) | bool = False | Genesis missions off |
+| [`bDisableHexagonStore`](#bdisablehexagonstore) | bool = False | Hexagon store off |
+| [`bDontEnforceMilestoneTaskOrder`](#bdontenforcemilestonetaskorder) | bool = False | Don't enforce milestone task order |
+| [`HexagonCostMultiplier`](#hexagoncostmultiplier) | float = 1 | ↑ cost |
+| [`HexagonRewardMultiplier`](#hexagonrewardmultiplier) | float = 1 | ↑ hexagon reward |
+| [`bHexStoreAllowOnlyEngramTradeOption`](#bhexstoreallowonlyengramtradeoption) | bool = False | On: hex store allow only engram trade option |
+| [`MaxActiveCityOutposts`](#maxactivecityoutposts) | int = 8 | ↑ max active city outposts |
+| [`MaxActiveCityOutpostsSP`](#maxactivecityoutpostssp) | int = 8 | ↑ max active city outposts SP |
+| [`MaxActiveGenesisLandOutposts`](#maxactivegenesislandoutposts) | int = 25 | ↑ max active genesis land outposts |
+| [`MaxActiveOutposts`](#maxactiveoutposts) | int = 14 | ↑ max active outposts |
+| [`MaxActiveOutpostsSP`](#maxactiveoutpostssp) | int = 14 | ↑ max active outposts SP |
+| [`MaxHexagonsPerCharacter`](#maxhexagonspercharacter-gameini) (also GUS) | int = 2000000000 | ↑ max hexagons per character |
+| [`MaxHexagonsToAward`](#maxhexagonstoaward-gameini) (also GUS) | int = -1 | ↑ max hexagons to award |
+| [`bOutpostsNoInitialDinosSP`](#boutpostsnoinitialdinossp) | bool = False | On: outposts no initial dinos SP |
 
-Notes:
+## Key details
 
-- <a id="note-game-basehexagonrewardmultiplier"></a>`BaseHexagonRewardMultiplier`: Hexagon reward × this × HexagonRewardMultiplier.
-- <a id="note-game-bdisablegenesismissions"></a>`bDisableGenesisMissions`: When on, Genesis missions are skipped.
-- <a id="note-game-bdisablehexagonstore"></a>`bDisableHexagonStore`: HLNA companion: when on, the Hexagon store entries are disabled.
-- <a id="note-game-hexagoncostmultiplier"></a>`HexagonCostMultiplier`: Hexagon store cost x this.
-- <a id="note-game-hexagonrewardmultiplier"></a>`HexagonRewardMultiplier`: Hexagon reward × this × BaseHexagonRewardMultiplier. Also scales the MaxHexagonsToAward cap.
-- <a id="note-game-bhexstoreallowonlyengramtradeoption"></a>`bHexStoreAllowOnlyEngramTradeOption`: When on, the Hexagon store only offers items flagged as engram trades.
-- <a id="note-game-maxactivecityoutposts"></a>`MaxActiveCityOutposts`: Lost Colony city outposts: maximum active at once = this.
-- <a id="note-game-maxactivecityoutpostssp"></a>`MaxActiveCityOutpostsSP`: Lost Colony city outposts (single player): maximum active at once = this.
-- <a id="note-game-maxactivegenesislandoutposts"></a>`MaxActiveGenesisLandOutposts`: Genesis land outposts: maximum active at once = this.
-- <a id="note-game-maxactiveoutposts"></a>`MaxActiveOutposts`: Genesis water and Lost Colony outposts: maximum active at once = this.
-- <a id="note-game-maxactiveoutpostssp"></a>`MaxActiveOutpostsSP`: Outposts (single player): maximum active at once = this.
-- <a id="note-game-maxhexagonspercharacter"></a>`MaxHexagonsPerCharacter`: Negative = no cap; otherwise hexagon balance is clamped to this.
-- <a id="note-game-maxhexagonstoaward"></a>`MaxHexagonsToAward`: Negative = no cap; otherwise hexagons awarded are capped at this × HexagonRewardMultiplier.
-- <a id="note-game-boutpostsnoinitialdinossp"></a>`bOutpostsNoInitialDinosSP`: Lost Colony outposts (single player): when on, no initial creatures spawn.
+### `EnforceMilestoneTaskOrder`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: On: enforce milestone task order
+- False: Off
+
+### `MaxHexagonsPerCharacter`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: int = 2000000000
+- Confirmed: ✔
+- Raising changes: ↑ max hexagons per character
+- Raised: Higher limit
+- Lowered: Lower limit
+- Note: Negative = no cap; otherwise hexagon balance is clamped to this.
+
+### `MaxHexagonsToAward`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: int = -1
+- Confirmed: ✔
+- Raising changes: ↑ max hexagons to award
+- Raised: Higher limit
+- Lowered: Lower limit
+- Note: Negative = no cap; otherwise hexagons awarded are capped at this × HexagonRewardMultiplier.
+
+### `OfficialDisableGenesisMissions`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: On: official disable genesis missions
+- False: Off
+
+### `OutpostSigilRewardMultiplier`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: float = 1 (written by ARK)
+- Confirmed: ✔
+- Raising changes: ↑ outpost sigil reward
+- Raised: More / higher
+- Lowered: Less / lower
+- Note: Lost Colony outposts: sigils distributed × this.
+
+### `OverrideSecondsUntilBuriedTreasureAutoReveals`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: int = 1209600 (written by ARK)
+- Confirmed: ✔
+- Raising changes: ↑ override seconds until buried treasure auto reveals
+- Raised: Longer
+- Lowered: Shorter
+- Note: If > 0, seconds until a buried treasure reveals itself.
+
+### `BaseHexagonRewardMultiplier`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 1
+- Confirmed: ✔
+- Raising changes: ↑ base hexagon reward
+- Raised: More / higher
+- Lowered: Less / lower
+- Note: Hexagon reward × this × HexagonRewardMultiplier.
+
+### `bDisableGenesisMissions`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Genesis missions off
+- False: Genesis missions on
+- Note: When on, Genesis missions are skipped.
+
+### `bDisableHexagonStore`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Hexagon store off
+- False: Hexagon store on
+- Note: HLNA companion: when on, the Hexagon store entries are disabled.
+
+### `bDontEnforceMilestoneTaskOrder`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: Don't enforce milestone task order
+- False: Enforce milestone task order
+
+### `HexagonCostMultiplier`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 1
+- Confirmed: ✔
+- Raising changes: ↑ cost
+- Raised: More expensive
+- Lowered: Cheaper
+- Note: Hexagon store cost x this.
+
+### `HexagonRewardMultiplier`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 1
+- Confirmed: ✔
+- Raising changes: ↑ hexagon reward
+- Raised: More / higher
+- Lowered: Less / lower
+- Note: Hexagon reward × this × BaseHexagonRewardMultiplier. Also scales the MaxHexagonsToAward cap.
+
+### `bHexStoreAllowOnlyEngramTradeOption`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: On: hex store allow only engram trade option
+- False: Off
+- Note: When on, the Hexagon store only offers items flagged as engram trades.
+
+### `MaxActiveCityOutposts`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: int = 8
+- Confirmed: ✔
+- Raising changes: ↑ max active city outposts
+- Raised: Higher limit
+- Lowered: Lower limit
+- Note: Lost Colony city outposts: maximum active at once = this.
+
+### `MaxActiveCityOutpostsSP`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: int = 8
+- Confirmed: ✔
+- Raising changes: ↑ max active city outposts SP
+- Raised: Higher limit
+- Lowered: Lower limit
+- Note: Lost Colony city outposts (single player): maximum active at once = this.
+
+### `MaxActiveGenesisLandOutposts`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: int = 25
+- Confirmed: ✔
+- Raising changes: ↑ max active genesis land outposts
+- Raised: Higher limit
+- Lowered: Lower limit
+- Note: Genesis land outposts: maximum active at once = this.
+
+### `MaxActiveOutposts`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: int = 14
+- Confirmed: ✔
+- Raising changes: ↑ max active outposts
+- Raised: Higher limit
+- Lowered: Lower limit
+- Note: Genesis water and Lost Colony outposts: maximum active at once = this.
+
+### `MaxActiveOutpostsSP`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: int = 14
+- Confirmed: ✔
+- Raising changes: ↑ max active outposts SP
+- Raised: Higher limit
+- Lowered: Lower limit
+- Note: Outposts (single player): maximum active at once = this.
+
+### `MaxHexagonsPerCharacter` (Game.ini)
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`; also read from GUS `[ServerSettings]`, where the GUS value wins.
+
+- Type = default: int = 2000000000
+- Confirmed: ✔
+- Raising changes: ↑ max hexagons per character
+- Raised: Higher limit
+- Lowered: Lower limit
+- Note: Negative = no cap; otherwise hexagon balance is clamped to this.
+
+### `MaxHexagonsToAward` (Game.ini)
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`; also read from GUS `[ServerSettings]`, where the GUS value wins.
+
+- Type = default: int = -1
+- Confirmed: ✔
+- Raising changes: ↑ max hexagons to award
+- Raised: Higher limit
+- Lowered: Lower limit
+- Note: Negative = no cap; otherwise hexagons awarded are capped at this × HexagonRewardMultiplier.
+
+### `bOutpostsNoInitialDinosSP`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: On: outposts no initial dinos SP
+- False: Off
+- Note: Lost Colony outposts (single player): when on, no initial creatures spawn.

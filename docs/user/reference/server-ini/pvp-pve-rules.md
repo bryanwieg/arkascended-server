@@ -1,84 +1,434 @@
 # PvP / PvE rules
 
-Applies to server version 98.9 (Steam build 26749470). How to read the tables: [Server INI settings](README.md#reading-this-reference).
+Applies to server version 98.9 (Steam build 26749470). How to read this page: [Server INI settings](README.md#reading-this-reference).
 
 **GameUserSettings.ini `[ServerSettings]`**
 
-| Key | Conf. | Type = default | Written | Raising changes | Raised / True | Lowered / False |
-|---|---|---|---|---|---|---|
-| `AllowCaveBuildingPvE` [†](#note-gus-allowcavebuildingpve) | ✔ | bool = False |  | switch | PvE: building in caves allowed | PvE: cave building refused |
-| `AllowCaveBuildingPvP` [†](#note-gus-allowcavebuildingpvp) | ✔ | bool = True |  | switch | PvP: building in caves allowed | PvP: cave building refused |
-| `AllowFlyerCarryPvE` [†](#note-gus-allowflyercarrypve) | ✔ | bool = False |  | switch | Flyer carry PvE allowed | Flyer carry PvE not allowed |
-| `AllowRaidDinoFeeding` [†](#note-gus-allowraiddinofeeding) | ✔ | bool = False |  | switch | Raid dino feeding allowed | Raid dino feeding not allowed |
-| `AllowTeslaCoilCaveBuildingPVP` [†](#note-gus-allowteslacoilcavebuildingpvp) | ✔ | bool = False |  | switch | Tesla coil cave building PvP allowed | Tesla coil cave building PvP not allowed |
-| `DisableDinoDecayPvE` [†](#note-gus-disabledinodecaypve) | ✔ | bool = False |  | switch | PvE: tames never auto-decay | PvE: tames auto-decay |
-| `DisablePvEGamma` | ✗ | bool = False |  | switch | PvE gamma off | PvE gamma on |
-| `DisableStructureDecayPvE` [†](#note-gus-disablestructuredecaypve) | ✔ | bool = False |  | switch | PvE: structures never auto-decay | PvE: structures auto-decay |
-| `EnablePvPGamma` | ✗ | bool = False |  | switch | PvP gamma on | PvP gamma off |
-| `IgnorePVPMountedWeaponryRestrictions` [†](#note-gus-ignorepvpmountedweaponryrestrictions) | ◐ | bool = False |  | switch | On: ignore PvP mounted weaponry restrictions | Off |
-| `PreventOfflinePvP` | ✗ | bool = False |  | switch | Offline PvP blocked | Offline PvP allowed |
-| `PreventOfflinePvPInterval` | ✗ | float = 0 |  | ↑ prevent offline PvP interval | Longer | Shorter |
-| `PvEAllowStructuresAtSupplyDrops` | ✗ | bool = False |  | switch | On: PvE allow structures at supply drops | Off |
-| `PvEDinoDecayPeriodMultiplier` [†](#note-gus-pvedinodecayperiodmultiplier) | ✔ | float = 1 | yes | ↑ time before decay | Tames take longer to auto-decay | Tames decay sooner |
-| `PvEStructureDecayPeriodMultiplier` [†](#note-gus-pvestructuredecayperiodmultiplier) | ✔ | float = 1 |  | ↑ time before decay | Structures take longer to auto-decay | Structures decay sooner |
-| `PvPDinoDecay` [†](#note-gus-pvpdinodecay) | ✔ | bool = False |  | switch | PvP: tames auto-decay | PvP: no tame decay |
-| `PvPStructureDecay` [†](#note-gus-pvpstructuredecay) | ✔ | bool = False |  | switch | PvP: structures auto-decay | PvP: no structure decay |
-| `RaidDinoCharacterFoodDrainMultiplier` [†](#note-gus-raiddinocharacterfooddrainmultiplier) | ✔ | float = 1 | yes | ↑ drain rate | Drains faster | Drains slower |
-| `ServerHardcore` [†](#note-gus-serverhardcore) | ✔ | bool = False |  | switch | Hardcore: death resets the survivor | Normal respawn |
-| `ServerPVE` [†](#note-gus-serverpve) | ✔ | bool = False |  | switch | PvE server | PvP server |
-
-Notes:
-
-- <a id="note-gus-allowcavebuildingpve"></a>`AllowCaveBuildingPvE`: PvE servers: when off, structures can't be placed inside caves.
-- <a id="note-gus-allowcavebuildingpvp"></a>`AllowCaveBuildingPvP`: PvP servers: when off, structures can't be placed inside caves.
-- <a id="note-gus-allowflyercarrypve"></a>`AllowFlyerCarryPvE`: When on, flyers may pick up tribe-owned targets on PvE.
-- <a id="note-gus-allowraiddinofeeding"></a>`AllowRaidDinoFeeding`: Titanosaur / its inventory and Sweet Veggie Cake: when on, raid creatures can be fed.
-- <a id="note-gus-allowteslacoilcavebuildingpvp"></a>`AllowTeslaCoilCaveBuildingPVP`: When off, refused in caves on PvP.
-- <a id="note-gus-disabledinodecaypve"></a>`DisableDinoDecayPvE`: PvE only: when on, creature decay timers are reset, so tames never auto-decay.
-- <a id="note-gus-disablestructuredecaypve"></a>`DisableStructureDecayPvE`: PvE only: when on, structure decay timers are reset, so structures never auto-decay.
-- <a id="note-gus-ignorepvpmountedweaponryrestrictions"></a>`IgnorePVPMountedWeaponryRestrictions`: On = PvP mounted-weapon restrictions ignored.
-- <a id="note-gus-pvedinodecayperiodmultiplier"></a>`PvEDinoDecayPeriodMultiplier`: Creature decay period × this.
-- <a id="note-gus-pvestructuredecayperiodmultiplier"></a>`PvEStructureDecayPeriodMultiplier`: Structure decay period × this.
-- <a id="note-gus-pvpdinodecay"></a>`PvPDinoDecay`: PvP only: tames auto-decay only when this is on.
-- <a id="note-gus-pvpstructuredecay"></a>`PvPStructureDecay`: PvP only: structures auto-decay only when this is on.
-- <a id="note-gus-raiddinocharacterfooddrainmultiplier"></a>`RaidDinoCharacterFoodDrainMultiplier`: Food drain of raid creatures x this.
-- <a id="note-gus-serverhardcore"></a>`ServerHardcore`: When on, hardcore death handling runs.
-- <a id="note-gus-serverpve"></a>`ServerPVE`: When on, damage between different tribes/players is blocked (PvE).
+| Key | Type = default | Effect |
+|---|---|---|
+| [`AllowCaveBuildingPvE`](#allowcavebuildingpve) | bool = False | PvE: building in caves allowed |
+| [`AllowCaveBuildingPvP`](#allowcavebuildingpvp) | bool = True | PvP: building in caves allowed |
+| [`AllowFlyerCarryPvE`](#allowflyercarrypve) | bool = False | Flyer carry PvE allowed |
+| [`AllowRaidDinoFeeding`](#allowraiddinofeeding) | bool = False | Raid dino feeding allowed |
+| [`AllowTeslaCoilCaveBuildingPVP`](#allowteslacoilcavebuildingpvp) | bool = False | Tesla coil cave building PvP allowed |
+| [`DisableDinoDecayPvE`](#disabledinodecaypve) | bool = False | PvE: tames never auto-decay |
+| [`DisablePvEGamma`](#disablepvegamma) | bool = False | PvE gamma off |
+| [`DisableStructureDecayPvE`](#disablestructuredecaypve) | bool = False | PvE: structures never auto-decay |
+| [`EnablePvPGamma`](#enablepvpgamma) | bool = False | PvP gamma on |
+| [`IgnorePVPMountedWeaponryRestrictions`](#ignorepvpmountedweaponryrestrictions) | bool = False | On: ignore PvP mounted weaponry restrictions |
+| [`PreventOfflinePvP`](#preventofflinepvp) | bool = False | Offline PvP blocked |
+| [`PreventOfflinePvPInterval`](#preventofflinepvpinterval) | float = 0 | ↑ prevent offline PvP interval |
+| [`PvEAllowStructuresAtSupplyDrops`](#pveallowstructuresatsupplydrops) | bool = False | On: PvE allow structures at supply drops |
+| [`PvEDinoDecayPeriodMultiplier`](#pvedinodecayperiodmultiplier) | float = 1 | ↑ time before decay |
+| [`PvEStructureDecayPeriodMultiplier`](#pvestructuredecayperiodmultiplier) | float = 1 | ↑ time before decay |
+| [`PvPDinoDecay`](#pvpdinodecay) | bool = False | PvP: tames auto-decay |
+| [`PvPStructureDecay`](#pvpstructuredecay) | bool = False | PvP: structures auto-decay |
+| [`RaidDinoCharacterFoodDrainMultiplier`](#raiddinocharacterfooddrainmultiplier) | float = 1 | ↑ drain rate |
+| [`ServerHardcore`](#serverhardcore) | bool = False | Hardcore: death resets the survivor |
+| [`ServerPVE`](#serverpve) | bool = False | PvE server |
 
 **Game.ini `[/Script/ShooterGame.ShooterGameMode]`**
 
-| Key | Conf. | Type = default | Raising changes | Raised / True | Lowered / False |
-|---|---|---|---|---|---|
-| `bAllowTeslaCoilCaveBuildingPVP` (also GUS) [†](#note-game-ballowteslacoilcavebuildingpvp) | ✔ | bool = False | switch | Tesla coil cave building PvP allowed | Tesla coil cave building PvP not allowed |
-| `AutoPvEStartTimeSeconds` | ✔ lim | float = 0 | ↑ auto PvE start time seconds | Longer | Shorter |
-| `AutoPvEStopTimeSeconds` | ✔ lim | float = 0 | ↑ auto PvE stop time seconds | Longer | Shorter |
-| `bAutoPvETimer` [†](#note-game-bautopvetimer) | ✔ | bool = False | switch | On: auto PvE timer | Off |
-| `bAutoPvEUseSystemTime` [†](#note-game-bautopveusesystemtime) | ✔ | bool = False | switch | On: auto PvE use system time | Off |
-| `bDisableFriendlyFire` [†](#note-game-bdisablefriendlyfire) | ✔ | bool = False | switch | Friendly fire off | Friendly fire on |
-| `bDisableRailgunPVP` [†](#note-game-bdisablerailgunpvp) | ✔ | bool = False | switch | Railgun PvP off | Railgun PvP on |
-| `DisableRailgunPVP` [†](#note-game-disablerailgunpvp) | ✔ | bool = False | switch | Railgun PvP off | Railgun PvP on |
-| `bIncreasePvPRespawnInterval` [†](#note-game-bincreasepvprespawninterval) | ✔ | bool = True | switch | On: increase PvP respawn interval | Off |
-| `IncreasePvPRespawnIntervalBaseAmount` [†](#note-game-increasepvprespawnintervalbaseamount) | ✔ | float = 60 | ↑ first PvP respawn penalty | Longer first respawn penalty | Shorter |
-| `IncreasePvPRespawnIntervalCheckPeriod` | ✔ lim | float = 300 | ↑ increase PvP respawn interval check period | Longer | Shorter |
-| `IncreasePvPRespawnIntervalMultiplier` | ✔ × | float = 2 | ↑ penalty growth | Respawn penalty grows faster with repeat deaths | Grows slower |
-| `MaxAllowedRespawnInterval` [†](#note-game-maxallowedrespawninterval) | ✔ | float = 1800 | ↑ respawn penalty cap | Longer maximum respawn delay | Shorter |
-| `PreventOfflinePvPConnectionInvincibleInterval` | ✗ | float = 5 | ↑ prevent offline PvP connection invincible interval | Longer | Shorter |
-| `bPvEAllowTribeWar` [†](#note-game-bpveallowtribewar) | ✔ | bool = True | switch | On: PvE allow tribe war | Off |
-| `bPvEAllowTribeWarCancel` | ✗ | bool = False | switch | On: PvE allow tribe war cancel | Off |
-| `bPvEDisableFriendlyFire` [†](#note-game-bpvedisablefriendlyfire) | ✔ | bool = False | switch | On: PvE disable friendly fire | Off |
-| `PvPZoneStructureDamageMultiplier` [†](#note-game-pvpzonestructuredamagemultiplier) | ✔ | float = 6 | ↑ damage dealt | More damage | Less damage |
+| Key | Type = default | Effect |
+|---|---|---|
+| [`bAllowTeslaCoilCaveBuildingPVP`](#ballowteslacoilcavebuildingpvp) (also GUS) | bool = False | Tesla coil cave building PvP allowed |
+| [`AutoPvEStartTimeSeconds`](#autopvestarttimeseconds) | float = 0 | ↑ auto PvE start time seconds |
+| [`AutoPvEStopTimeSeconds`](#autopvestoptimeseconds) | float = 0 | ↑ auto PvE stop time seconds |
+| [`bAutoPvETimer`](#bautopvetimer) | bool = False | On: auto PvE timer |
+| [`bAutoPvEUseSystemTime`](#bautopveusesystemtime) | bool = False | On: auto PvE use system time |
+| [`bDisableFriendlyFire`](#bdisablefriendlyfire) | bool = False | Friendly fire off |
+| [`bDisableRailgunPVP`](#bdisablerailgunpvp) | bool = False | Railgun PvP off |
+| [`DisableRailgunPVP`](#disablerailgunpvp) | bool = False | Railgun PvP off |
+| [`bIncreasePvPRespawnInterval`](#bincreasepvprespawninterval) | bool = True | On: increase PvP respawn interval |
+| [`IncreasePvPRespawnIntervalBaseAmount`](#increasepvprespawnintervalbaseamount) | float = 60 | ↑ first PvP respawn penalty |
+| [`IncreasePvPRespawnIntervalCheckPeriod`](#increasepvprespawnintervalcheckperiod) | float = 300 | ↑ increase PvP respawn interval check period |
+| [`IncreasePvPRespawnIntervalMultiplier`](#increasepvprespawnintervalmultiplier) | float = 2 | ↑ penalty growth |
+| [`MaxAllowedRespawnInterval`](#maxallowedrespawninterval) | float = 1800 | ↑ respawn penalty cap |
+| [`PreventOfflinePvPConnectionInvincibleInterval`](#preventofflinepvpconnectioninvincibleinterval) | float = 5 | ↑ prevent offline PvP connection invincible interval |
+| [`bPvEAllowTribeWar`](#bpveallowtribewar) | bool = True | On: PvE allow tribe war |
+| [`bPvEAllowTribeWarCancel`](#bpveallowtribewarcancel) | bool = False | On: PvE allow tribe war cancel |
+| [`bPvEDisableFriendlyFire`](#bpvedisablefriendlyfire) | bool = False | On: PvE disable friendly fire |
+| [`PvPZoneStructureDamageMultiplier`](#pvpzonestructuredamagemultiplier) | float = 6 | ↑ damage dealt |
 
-Notes:
+## Key details
 
-- <a id="note-game-ballowteslacoilcavebuildingpvp"></a>`bAllowTeslaCoilCaveBuildingPVP`: When off, refused in caves on PvP.
-- <a id="note-game-bautopvetimer"></a>`bAutoPvETimer`: When on, the server switches between PvE and PvP by time of day (in-game, or real time with bAutoPvEUseSystemTime), using AutoPvEStartTimeSeconds and AutoPvEStopTimeSeconds.
-- <a id="note-game-bautopveusesystemtime"></a>`bAutoPvEUseSystemTime`: When on, the auto-PvE window uses the server's real clock; off = in-game time.
-- <a id="note-game-bdisablefriendlyfire"></a>`bDisableFriendlyFire`: When on, friendly fire is blocked.
-- <a id="note-game-bdisablerailgunpvp"></a>`bDisableRailgunPVP`: When on, it can't fire on PvP.
-- <a id="note-game-disablerailgunpvp"></a>`DisableRailgunPVP`: When on, it can't fire on PvP.
-- <a id="note-game-bincreasepvprespawninterval"></a>`bIncreasePvPRespawnInterval`: Switches on the PvP respawn penalty that IncreasePvPRespawnInterval* configure.
-- <a id="note-game-increasepvprespawnintervalbaseamount"></a>`IncreasePvPRespawnIntervalBaseAmount`: First PvP respawn penalty (seconds); later ones scale by IncreasePvPRespawnIntervalMultiplier, capped at MaxAllowedRespawnInterval.
-- <a id="note-game-maxallowedrespawninterval"></a>`MaxAllowedRespawnInterval`: Cap on the PvP respawn delay (seconds).
-- <a id="note-game-bpveallowtribewar"></a>`bPvEAllowTribeWar`: Off = no tribe wars on PvE servers.
-- <a id="note-game-bpvedisablefriendlyfire"></a>`bPvEDisableFriendlyFire`: When on, members of the same tribe deal no damage to each other (PvE).
-- <a id="note-game-pvpzonestructuredamagemultiplier"></a>`PvPZoneStructureDamageMultiplier`: If > 0, damage to structures in PvP zones x this.
+### `AllowCaveBuildingPvE`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: PvE: building in caves allowed
+- False: PvE: cave building refused
+- Note: PvE servers: when off, structures can't be placed inside caves.
+
+### `AllowCaveBuildingPvP`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = True
+- Confirmed: ✔
+- True: PvP: building in caves allowed
+- False: PvP: cave building refused
+- Note: PvP servers: when off, structures can't be placed inside caves.
+
+### `AllowFlyerCarryPvE`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Flyer carry PvE allowed
+- False: Flyer carry PvE not allowed
+- Note: When on, flyers may pick up tribe-owned targets on PvE.
+
+### `AllowRaidDinoFeeding`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Raid dino feeding allowed
+- False: Raid dino feeding not allowed
+- Note: Titanosaur / its inventory and Sweet Veggie Cake: when on, raid creatures can be fed.
+
+### `AllowTeslaCoilCaveBuildingPVP`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Tesla coil cave building PvP allowed
+- False: Tesla coil cave building PvP not allowed
+- Note: When off, refused in caves on PvP.
+
+### `DisableDinoDecayPvE`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: PvE: tames never auto-decay
+- False: PvE: tames auto-decay
+- Note: PvE only: when on, creature decay timers are reset, so tames never auto-decay.
+
+### `DisablePvEGamma`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: PvE gamma off
+- False: PvE gamma on
+
+### `DisableStructureDecayPvE`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: PvE: structures never auto-decay
+- False: PvE: structures auto-decay
+- Note: PvE only: when on, structure decay timers are reset, so structures never auto-decay.
+
+### `EnablePvPGamma`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: PvP gamma on
+- False: PvP gamma off
+
+### `IgnorePVPMountedWeaponryRestrictions`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ◐
+- True: On: ignore PvP mounted weaponry restrictions
+- False: Off
+- Note: On = PvP mounted-weapon restrictions ignored.
+
+### `PreventOfflinePvP`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: Offline PvP blocked
+- False: Offline PvP allowed
+
+### `PreventOfflinePvPInterval`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: float = 0
+- Confirmed: ✗
+- Raising changes: ↑ prevent offline PvP interval
+- Raised: Longer
+- Lowered: Shorter
+
+### `PvEAllowStructuresAtSupplyDrops`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: On: PvE allow structures at supply drops
+- False: Off
+
+### `PvEDinoDecayPeriodMultiplier`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: float = 1 (written by ARK)
+- Confirmed: ✔
+- Raising changes: ↑ time before decay
+- Raised: Tames take longer to auto-decay
+- Lowered: Tames decay sooner
+- Note: Creature decay period × this.
+
+### `PvEStructureDecayPeriodMultiplier`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: float = 1
+- Confirmed: ✔
+- Raising changes: ↑ time before decay
+- Raised: Structures take longer to auto-decay
+- Lowered: Structures decay sooner
+- Note: Structure decay period × this.
+
+### `PvPDinoDecay`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: PvP: tames auto-decay
+- False: PvP: no tame decay
+- Note: PvP only: tames auto-decay only when this is on.
+
+### `PvPStructureDecay`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: PvP: structures auto-decay
+- False: PvP: no structure decay
+- Note: PvP only: structures auto-decay only when this is on.
+
+### `RaidDinoCharacterFoodDrainMultiplier`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: float = 1 (written by ARK)
+- Confirmed: ✔
+- Raising changes: ↑ drain rate
+- Raised: Drains faster
+- Lowered: Drains slower
+- Note: Food drain of raid creatures x this.
+
+### `ServerHardcore`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Hardcore: death resets the survivor
+- False: Normal respawn
+- Note: When on, hardcore death handling runs.
+
+### `ServerPVE`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: PvE server
+- False: PvP server
+- Note: When on, damage between different tribes/players is blocked (PvE).
+
+### `bAllowTeslaCoilCaveBuildingPVP`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`; also read from GUS `[ServerSettings]`, where the GUS value wins.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Tesla coil cave building PvP allowed
+- False: Tesla coil cave building PvP not allowed
+- Note: When off, refused in caves on PvP.
+
+### `AutoPvEStartTimeSeconds`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 0
+- Confirmed: ✔ lim
+- Raising changes: ↑ auto PvE start time seconds
+- Raised: Longer
+- Lowered: Shorter
+
+### `AutoPvEStopTimeSeconds`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 0
+- Confirmed: ✔ lim
+- Raising changes: ↑ auto PvE stop time seconds
+- Raised: Longer
+- Lowered: Shorter
+
+### `bAutoPvETimer`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: On: auto PvE timer
+- False: Off
+- Note: When on, the server switches between PvE and PvP by time of day (in-game, or real time with bAutoPvEUseSystemTime), using AutoPvEStartTimeSeconds and AutoPvEStopTimeSeconds.
+
+### `bAutoPvEUseSystemTime`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: On: auto PvE use system time
+- False: Off
+- Note: When on, the auto-PvE window uses the server's real clock; off = in-game time.
+
+### `bDisableFriendlyFire`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Friendly fire off
+- False: Friendly fire on
+- Note: When on, friendly fire is blocked.
+
+### `bDisableRailgunPVP`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Railgun PvP off
+- False: Railgun PvP on
+- Note: When on, it can't fire on PvP.
+
+### `DisableRailgunPVP`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Railgun PvP off
+- False: Railgun PvP on
+- Note: When on, it can't fire on PvP.
+
+### `bIncreasePvPRespawnInterval`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = True
+- Confirmed: ✔
+- True: On: increase PvP respawn interval
+- False: Off
+- Note: Switches on the PvP respawn penalty that IncreasePvPRespawnInterval* configure.
+
+### `IncreasePvPRespawnIntervalBaseAmount`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 60
+- Confirmed: ✔
+- Raising changes: ↑ first PvP respawn penalty
+- Raised: Longer first respawn penalty
+- Lowered: Shorter
+- Note: First PvP respawn penalty (seconds); later ones scale by IncreasePvPRespawnIntervalMultiplier, capped at MaxAllowedRespawnInterval.
+
+### `IncreasePvPRespawnIntervalCheckPeriod`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 300
+- Confirmed: ✔ lim
+- Raising changes: ↑ increase PvP respawn interval check period
+- Raised: Longer
+- Lowered: Shorter
+
+### `IncreasePvPRespawnIntervalMultiplier`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 2
+- Confirmed: ✔ ×
+- Raising changes: ↑ penalty growth
+- Raised: Respawn penalty grows faster with repeat deaths
+- Lowered: Grows slower
+
+### `MaxAllowedRespawnInterval`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 1800
+- Confirmed: ✔
+- Raising changes: ↑ respawn penalty cap
+- Raised: Longer maximum respawn delay
+- Lowered: Shorter
+- Note: Cap on the PvP respawn delay (seconds).
+
+### `PreventOfflinePvPConnectionInvincibleInterval`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 5
+- Confirmed: ✗
+- Raising changes: ↑ prevent offline PvP connection invincible interval
+- Raised: Longer
+- Lowered: Shorter
+
+### `bPvEAllowTribeWar`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = True
+- Confirmed: ✔
+- True: On: PvE allow tribe war
+- False: Off
+- Note: Off = no tribe wars on PvE servers.
+
+### `bPvEAllowTribeWarCancel`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: On: PvE allow tribe war cancel
+- False: Off
+
+### `bPvEDisableFriendlyFire`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: On: PvE disable friendly fire
+- False: Off
+- Note: When on, members of the same tribe deal no damage to each other (PvE).
+
+### `PvPZoneStructureDamageMultiplier`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: float = 6
+- Confirmed: ✔
+- Raising changes: ↑ damage dealt
+- Raised: More damage
+- Lowered: Less damage
+- Note: If > 0, damage to structures in PvP zones x this.

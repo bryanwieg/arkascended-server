@@ -1,39 +1,157 @@
 # Transfers & cluster
 
-Applies to server version 98.9 (Steam build 26749470). How to read the tables: [Server INI settings](README.md#reading-this-reference).
+Applies to server version 98.9 (Steam build 26749470). How to read this page: [Server INI settings](README.md#reading-this-reference).
 
 **GameUserSettings.ini `[ServerSettings]`**
 
-| Key | Conf. | Type = default | Written | Raising changes | Raised / True | Lowered / False |
-|---|---|---|---|---|---|---|
-| `CrossARKAllowForeignDinoDownloads` [†](#note-gus-crossarkallowforeigndinodownloads) | ✔ | bool = False |  | switch | On: cross ark allow foreign dino downloads | Off |
-| `MaxTributeCharacters` [†](#note-gus-maxtributecharacters) | ✔ | int = 10 |  | ↑ max tribute characters | Higher limit | Lower limit |
-| `MaxTributeDinos` [†](#note-gus-maxtributedinos) | ✔ | int = 20 |  | ↑ max tribute dinos | Higher limit | Lower limit |
-| `MinimumDinoReuploadInterval` | ✔ lim | float = 0 |  | ↑ minimum dino reupload interval | Higher limit | Lower limit |
-| `NoTributeDownloads` [†](#note-gus-notributedownloads) | ✔ | bool = False |  | switch | No tribute downloads | Tribute downloads allowed |
-| `PreventDownloadDinos` [†](#note-gus-preventdownloaddinos) | ✔ | bool = False |  | switch | Download dinos blocked | Download dinos allowed |
-| `PreventDownloadSurvivors` [†](#note-gus-preventdownloadsurvivors) | ✔ | bool = False |  | switch | Download survivors blocked | Download survivors allowed |
-| `PreventUploadDinos` [†](#note-gus-preventuploaddinos) | ✔ | bool = False |  | switch | Upload dinos blocked | Upload dinos allowed |
-| `PreventUploadSurvivors` [†](#note-gus-preventuploadsurvivors) | ✔ | bool = False |  | switch | Upload survivors blocked | Upload survivors allowed |
-| `TributeCharacterExpirationSeconds` [†](#note-gus-tributecharacterexpirationseconds) | ✔ | int = 0 |  | ↑ tribute character expiration seconds | Longer | Shorter |
-| `TributeDinoExpirationSeconds` [†](#note-gus-tributedinoexpirationseconds) | ✔ | int = 86400 |  | ↑ tribute dino expiration seconds | Longer | Shorter |
-
-Notes:
-
-- <a id="note-gus-crossarkallowforeigndinodownloads"></a>`CrossARKAllowForeignDinoDownloads`: When on, creatures from other ARKs/maps may be downloaded.
-- <a id="note-gus-maxtributecharacters"></a>`MaxTributeCharacters`: Passed to the upload-limit check for survivors.
-- <a id="note-gus-maxtributedinos"></a>`MaxTributeDinos`: Passed to the upload-limit check for creatures.
-- <a id="note-gus-notributedownloads"></a>`NoTributeDownloads`: Stored inverted (downloads allowed); downloads proceed only when this is off.
-- <a id="note-gus-preventdownloaddinos"></a>`PreventDownloadDinos`: When on, creature downloads are refused.
-- <a id="note-gus-preventdownloadsurvivors"></a>`PreventDownloadSurvivors`: When on, survivor downloads are refused.
-- <a id="note-gus-preventuploaddinos"></a>`PreventUploadDinos`: When on, creature uploads are refused.
-- <a id="note-gus-preventuploadsurvivors"></a>`PreventUploadSurvivors`: When on, survivor uploads are refused.
-- <a id="note-gus-tributecharacterexpirationseconds"></a>`TributeCharacterExpirationSeconds`: If > 0, uploaded survivors expire after this many seconds.
-- <a id="note-gus-tributedinoexpirationseconds"></a>`TributeDinoExpirationSeconds`: If > 0, uploaded creatures expire after this many seconds.
+| Key | Type = default | Effect |
+|---|---|---|
+| [`CrossARKAllowForeignDinoDownloads`](#crossarkallowforeigndinodownloads) | bool = False | On: cross ark allow foreign dino downloads |
+| [`MaxTributeCharacters`](#maxtributecharacters) | int = 10 | ↑ max tribute characters |
+| [`MaxTributeDinos`](#maxtributedinos) | int = 20 | ↑ max tribute dinos |
+| [`MinimumDinoReuploadInterval`](#minimumdinoreuploadinterval) | float = 0 | ↑ minimum dino reupload interval |
+| [`NoTributeDownloads`](#notributedownloads) | bool = False | No tribute downloads |
+| [`PreventDownloadDinos`](#preventdownloaddinos) | bool = False | Download dinos blocked |
+| [`PreventDownloadSurvivors`](#preventdownloadsurvivors) | bool = False | Download survivors blocked |
+| [`PreventUploadDinos`](#preventuploaddinos) | bool = False | Upload dinos blocked |
+| [`PreventUploadSurvivors`](#preventuploadsurvivors) | bool = False | Upload survivors blocked |
+| [`TributeCharacterExpirationSeconds`](#tributecharacterexpirationseconds) | int = 0 | ↑ tribute character expiration seconds |
+| [`TributeDinoExpirationSeconds`](#tributedinoexpirationseconds) | int = 86400 | ↑ tribute dino expiration seconds |
 
 **Game.ini `[/Script/ShooterGame.ShooterGameMode]`**
 
-| Key | Conf. | Type = default | Raising changes | Raised / True | Lowered / False |
-|---|---|---|---|---|---|
-| `bDisableCustomFoldersInTributeInventories` | ✗ | bool = False | switch | Custom folders in tribute inventories off | Custom folders in tribute inventories on |
-| `PreventTransferForClassNames` |  | list of names = (empty): One class name per line, for example `PreventTransferForClassNames="Rex_Character_BP_C"`: creatures or items of that class cannot be transferred between servers. |  |  |  |
+| Key | Type = default | Effect |
+|---|---|---|
+| [`bDisableCustomFoldersInTributeInventories`](#bdisablecustomfoldersintributeinventories) | bool = False | Custom folders in tribute inventories off |
+| [`PreventTransferForClassNames`](#preventtransferforclassnames) | list of names = (empty): One class name per line, for example `PreventTransferForClassNames="Rex_Character_BP_C"`: creatures or items of that class cannot be transferred between servers. |  |
+
+## Key details
+
+### `CrossARKAllowForeignDinoDownloads`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: On: cross ark allow foreign dino downloads
+- False: Off
+- Note: When on, creatures from other ARKs/maps may be downloaded.
+
+### `MaxTributeCharacters`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: int = 10
+- Confirmed: ✔
+- Raising changes: ↑ max tribute characters
+- Raised: Higher limit
+- Lowered: Lower limit
+- Note: Passed to the upload-limit check for survivors.
+
+### `MaxTributeDinos`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: int = 20
+- Confirmed: ✔
+- Raising changes: ↑ max tribute dinos
+- Raised: Higher limit
+- Lowered: Lower limit
+- Note: Passed to the upload-limit check for creatures.
+
+### `MinimumDinoReuploadInterval`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: float = 0
+- Confirmed: ✔ lim
+- Raising changes: ↑ minimum dino reupload interval
+- Raised: Higher limit
+- Lowered: Lower limit
+
+### `NoTributeDownloads`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: No tribute downloads
+- False: Tribute downloads allowed
+- Note: Stored inverted (downloads allowed); downloads proceed only when this is off.
+
+### `PreventDownloadDinos`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Download dinos blocked
+- False: Download dinos allowed
+- Note: When on, creature downloads are refused.
+
+### `PreventDownloadSurvivors`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Download survivors blocked
+- False: Download survivors allowed
+- Note: When on, survivor downloads are refused.
+
+### `PreventUploadDinos`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Upload dinos blocked
+- False: Upload dinos allowed
+- Note: When on, creature uploads are refused.
+
+### `PreventUploadSurvivors`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: bool = False
+- Confirmed: ✔
+- True: Upload survivors blocked
+- False: Upload survivors allowed
+- Note: When on, survivor uploads are refused.
+
+### `TributeCharacterExpirationSeconds`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: int = 0
+- Confirmed: ✔
+- Raising changes: ↑ tribute character expiration seconds
+- Raised: Longer
+- Lowered: Shorter
+- Note: If > 0, uploaded survivors expire after this many seconds.
+
+### `TributeDinoExpirationSeconds`
+
+GameUserSettings.ini `[ServerSettings]`.
+
+- Type = default: int = 86400
+- Confirmed: ✔
+- Raising changes: ↑ tribute dino expiration seconds
+- Raised: Longer
+- Lowered: Shorter
+- Note: If > 0, uploaded creatures expire after this many seconds.
+
+### `bDisableCustomFoldersInTributeInventories`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: bool = False
+- Confirmed: ✗
+- True: Custom folders in tribute inventories off
+- False: Custom folders in tribute inventories on
+
+### `PreventTransferForClassNames`
+
+Game.ini `[/Script/ShooterGame.ShooterGameMode]`.
+
+- Type = default: list of names = (empty): One class name per line, for example `PreventTransferForClassNames="Rex_Character_BP_C"`: creatures or items of that class cannot be transferred between servers.

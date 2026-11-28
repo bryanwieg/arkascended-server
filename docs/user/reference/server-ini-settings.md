@@ -1332,7 +1332,7 @@ ConfigSubtractNPCSpawnEntriesContainer=(NPCSpawnEntriesContainerClassString="Din
 | Field | Type | Conf. | Effect |
 |---|---|---|---|
 | `AnEntryName` | string | ✔ | A label for the entry; it has no effect on spawning. |
-| `NPCsToSpawn` | list of classs | ✔ | The creature classes the entry spawns as one group, as class references. The first one always spawns; the others follow `NPCsToSpawnPercentageChance`. |
+| `NPCsToSpawn` | list of classes | ✔ | The creature classes the entry spawns as one group, as class references. The first one always spawns; the others follow `NPCsToSpawnPercentageChance`. |
 | `NPCsToSpawnStrings` | list of strings |  | The same as `NPCsToSpawn`, given as class names (for example `"Rex_Character_BP_C"`). This is the form to use in the INI file. |
 | `NPCRandomSpawnClassWeights` | list of [`ClassRemappingWeight`](#classremappingweight) | ✔ | Swaps a spawned class for others by weight, for example turning a small share of Rexes into alpha Rexes: a list of `ClassRemappingWeight` structs. |
 | `NPCsSpawnOffsets` | list of [`Vector`](#vector) | ✔ | Where each group member spawns relative to the spawn point, in world units (1 unit = 1 cm); one vector per member, in the same order as the classes. |
@@ -1364,7 +1364,7 @@ ConfigSubtractNPCSpawnEntriesContainer=(NPCSpawnEntriesContainerClassString="Din
 | Field | Type | Conf. | Effect |
 |---|---|---|---|
 | `FromClass` | class | ✔ | The class to swap when the entry spawns it. |
-| `ToClasses` | list of classs | ✔ | The classes it can become; a class may list itself to stay unchanged. |
+| `ToClasses` | list of classes | ✔ | The classes it can become; a class may list itself to stay unchanged. |
 | `Weights` | list of floats | ✔ | Relative weight of each class in `ToClasses`, in the same order: weights `(1.0,0.02)` keep the class about 98% of the time. |
 | `ActiveEvent` | name |  | Name of the event during which the swap applies; `None` for always. |
 | `bExactMatch` | bool |  | When true, only the exact class matches `FromClass`, not classes derived from it. |
@@ -1470,7 +1470,7 @@ ConfigOverrideSupplyCrateItems=(SupplyCrateClassString="SupplyCrate_Level03_C",M
 |---|---|---|---|
 | `ItemEntryName` | string | ✔ | A label for the entry; it has no effect on loot. |
 | `EntryWeight` | float | ✔ | Relative chance this entry is picked within its set: 0.8 is picked eight times as often as 0.1. |
-| `Items` | list of classs | ✔ | The item classes the entry can give, as class references; one is picked by `ItemsWeights`. |
+| `Items` | list of classes | ✔ | The item classes the entry can give, as class references; one is picked by `ItemsWeights`. |
 | `ItemClassStrings` | list of strings |  | The same as `Items`, given as class names (for example `"PrimalItemResource_Crystal_C"`). This is the form to use in the INI file. |
 | `ItemsWeights` | list of floats | ✔ | Relative weight of each item in `Items` or `ItemClassStrings`, in the same order. |
 | `ItemQuantityOverrides` | list of ints |  | A fixed quantity per item, in the same order as the items, instead of the quantity range. |

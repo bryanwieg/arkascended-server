@@ -306,8 +306,8 @@ Notes:
 | `bDisableDinoTaming` † | ✔ | bool = False | switch | Dino taming off | Dino taming on |
 | `bForceExploitedTameDeletion` (also GUS) † | ✔ | bool = False | switch | Exploited tame deletion forced | Not forced |
 | `PassiveTameIntervalMultiplier` | ✔ × | float = 1 | ↑ time between feedings | Passive tames need feeding less often (slower tame) | Feedings come sooner (faster tame) |
-| `PreventDinoTameClassNames` † |  | list of names = (empty) |  |  |  |
-| `PreventDisableDefaultDinoTameClassNames` † |  | list of names = (empty) |  |  |  |
+| `PreventDinoTameClassNames` |  | list of names = (empty): One creature class name per line, for example `PreventDinoTameClassNames="Rex_Character_BP_C"`: creatures of that class cannot be tamed. |  |  |  |
+| `PreventDisableDefaultDinoTameClassNames` |  | list of names = (empty): One creature class name per line, for example `PreventDisableDefaultDinoTameClassNames="Rex_Character_BP_C"`. |  |  |  |
 | `bUseTameLimitForStructuresOnly` † | ✔ | bool = False | switch | Use tame limit for structures only | Don't use tame limit for structures only |
 
 Notes:
@@ -316,8 +316,6 @@ Notes:
 - `bDisableDefaultDinoTaming`: When on, normal taming is disabled for every creature class except those in PreventDisableDefaultDinoTameClassNames.
 - `bDisableDinoTaming`: When on, creatures gain no taming progress: no taming.
 - `bForceExploitedTameDeletion`: When on, tames flagged as exploited are deleted.
-- `PreventDinoTameClassNames`: One creature class name per line, for example `PreventDinoTameClassNames="Rex_Character_BP_C"`: creatures of that class cannot be tamed.
-- `PreventDisableDefaultDinoTameClassNames`: One creature class name per line, for example `PreventDisableDefaultDinoTameClassNames="Rex_Character_BP_C"`.
 - `bUseTameLimitForStructuresOnly`: When on, the personal tame limit (MaxPersonalTamedDinos) no longer counts tames; only saddle structures count, at PersonalTamedDinosSaddleStructureCost each.
 
 ### XP & levels
@@ -360,7 +358,7 @@ Notes:
 | `OverrideMaxExperiencePointsDino` | ✗ | int = 0 | ↑ creature XP cap | Tames can earn more total XP | Lower cap; 0 = game default |
 | `OverrideMaxExperiencePointsPlayer` | ✗ | int = 0 | ↑ player XP cap | Players can earn more total XP (higher max level reachable) | Lower XP cap; 0 = game default |
 | `OverrideNamedEngramEntries` |  | list of [`EngramEntryOverride`](#overrideengramentries-overridenamedengramentries) = (empty) |  |  |  |
-| `OverridePlayerLevelEngramPoints` † |  | list of numbers = (empty) |  |  |  |
+| `OverridePlayerLevelEngramPoints` |  | list of numbers = (empty): One number per line, one line per level from level 1: `OverridePlayerLevelEngramPoints=5` on the first line gives 5 engram points for level 1, the next line sets level 2, and so on. |  |  |  |
 | `PerLevelStatsMultiplier_DinoTamed` † | ✔ | float[12] = [0]=0.2, [8]=0.17; others 0 | ↑ stat gain per level | More stat per level point | Less stat per level point; 0 = 1.0 |
 | `PerLevelStatsMultiplier_DinoTamed_Add` † | ✔ | float[12] = [0]=0.14, [8]=0.14; others 0 | ↑ stat gain per level | More stat per level point | Less stat per level point; 0 = 1.0 |
 | `PerLevelStatsMultiplier_DinoTamed_Affinity` † | ✔ | float[12] = [0]=0.44, [8]=0.44; others 0 | ↑ stat gain per level | More stat per level point | Less stat per level point; 0 = 1.0 |
@@ -388,7 +386,6 @@ Notes:
 - `HarvestXPMultiplier`: XP = base × this × XPMultiplier (GameUserSettings.ini).
 - `KillXPMultiplier`: XP = base × this × the kill-type multiplier (Wild, Tamed, Alpha, Boss, Cave or Unclaimed KillXPMultiplier) × XPMultiplier (GameUserSettings.ini).
 - `MaxDifficulty`: When on, the difficulty value is forced to 5.0 (wild levels up to 150).
-- `OverridePlayerLevelEngramPoints`: One number per line, one line per level from level 1: `OverridePlayerLevelEngramPoints=5` on the first line gives 5 engram points for level 1, the next line sets level 2, and so on.
 - `PerLevelStatsMultiplier_DinoTamed`: Per-stat level-up multiplier; 0 is treated as 1.0.
 - `PerLevelStatsMultiplier_DinoTamed_Add`: Per-stat level-up multiplier; 0 is treated as 1.0.
 - `PerLevelStatsMultiplier_DinoTamed_Affinity`: Per-stat level-up multiplier; 0 is treated as 1.0.
@@ -826,7 +823,7 @@ Notes:
 | `bDisableWirelessCrafting` † | ✔ | bool = False | switch | Wireless crafting off | Wireless crafting on |
 | `bDisableWirelessCraftingForDinos` † | ✔ | bool = False | switch | Wireless crafting for dinos off | Wireless crafting for dinos on |
 | `bDisableWirelessCraftingForPlayers` † | ✔ | bool = False | switch | Wireless crafting for players off | Wireless crafting for players on |
-| `ExcludeItemIndices` † |  | list of numbers = (empty) |  |  |  |
+| `ExcludeItemIndices` |  | list of numbers = (empty): One item index per line, for example `ExcludeItemIndices=1234`: that item is left out of supply crates. |  |  |  |
 | `bForceAllowAscensionItemDownloads` † | ✔ | bool = True | switch | Allow ascension item downloads forced | Not forced |
 | `bForceUseInventoryAppends` † | ◐ | bool = False | switch | Use inventory appends forced | Not forced |
 | `FuelConsumptionIntervalMultiplier` | ✔ × | float = 1 | ↑ fuel duration | Fuel lasts longer | Fuel burns faster |
@@ -860,7 +857,6 @@ Notes:
 - `bDisableWirelessCrafting`: When on, wireless crafting (pulling resources from nearby storage) is off.
 - `bDisableWirelessCraftingForDinos`: When on, creatures can't craft wirelessly.
 - `bDisableWirelessCraftingForPlayers`: When on, players can't craft wirelessly.
-- `ExcludeItemIndices`: One item index per line, for example `ExcludeItemIndices=1234`: that item is left out of supply crates.
 - `bForceAllowAscensionItemDownloads`: When on, ascension items are processed in downloads (allowed).
 - `bForceUseInventoryAppends`: When on, configured inventory additions are applied.
 - `GlobalCorpseDecompositionTimeMultiplier`: Used only if > 0 (otherwise default); scales corpse lifetime.
@@ -957,7 +953,7 @@ Notes:
 | `MaxFallSpeedMultiplier` | ✔ × | float = 1 | ↑ speed | Faster | Slower |
 | `NPCReplacements` |  | list of [`ClassNameReplacement`](#npcreplacements) = (empty) |  |  |  |
 | `NumGachasPerTribeForPenalty` † | ✔ | int = 100 | ↑ gachas before penalty | More gachas allowed before the penalty | Fewer |
-| `PreventMimicDinoClassNames` † |  | list of names = (empty) |  |  |  |
+| `PreventMimicDinoClassNames` |  | list of names = (empty): One creature class name per line, for example `PreventMimicDinoClassNames="Rex_Character_BP_C"`: creatures that copy other creatures cannot copy that class. |  |  |  |
 | `bPreventOverworldBosses` (also GUS) † | ✔ | bool = False | switch | Overworld bosses blocked | Overworld bosses allowed |
 | `TamedDinoCharacterFoodDrainMultiplier` | ✗ | float = 1 | ↑ drain rate | Drains faster | Drains slower |
 | `TamedDinoClassDamageMultipliers` |  | list of [`ClassMultiplier`](#classmultiplier-keys) = (empty) |  |  |  |
@@ -981,7 +977,6 @@ Notes:
 - `HairGrowthSpeedMultiplier`: Growth += dt x this / species time; 0 or less disables hair growth.
 - `MaxDinoBaseLevel`: If > 0, wild creature base level is capped to this.
 - `NumGachasPerTribeForPenalty`: Gacha: if ≥ 0, the tribe's gacha count above this triggers GachasOverTribeLimitPenalty.
-- `PreventMimicDinoClassNames`: One creature class name per line, for example `PreventMimicDinoClassNames="Rex_Character_BP_C"`: creatures that copy other creatures cannot copy that class.
 - `bPreventOverworldBosses`: World-boss spawner and King Kaiju: when on, overworld bosses are not spawned.
 - `WildFollowerSpawnChanceMultiplier`: Affects wild pack followers.
 - `WildFollowerSpawnCountMultiplier`: Affects wild pack followers.
@@ -1022,11 +1017,7 @@ Notes:
 | Key | Conf. | Type = default | Raising changes | Raised / True | Lowered / False |
 |---|---|---|---|---|---|
 | `bDisableCustomFoldersInTributeInventories` | ✗ | bool = False | switch | Custom folders in tribute inventories off | Custom folders in tribute inventories on |
-| `PreventTransferForClassNames` † |  | list of names = (empty) |  |  |  |
-
-Notes:
-
-- `PreventTransferForClassNames`: One class name per line, for example `PreventTransferForClassNames="Rex_Character_BP_C"`: creatures or items of that class cannot be transferred between servers.
+| `PreventTransferForClassNames` |  | list of names = (empty): One class name per line, for example `PreventTransferForClassNames="Rex_Character_BP_C"`: creatures or items of that class cannot be transferred between servers. |  |  |  |
 
 ### Tribes & players
 
@@ -1265,7 +1256,7 @@ Notes:
 
 These `Game.ini` `[/Script/ShooterGame.ShooterGameMode]` keys take one line
 per entry; repeat the key for each entry. Plain lists take `Key=value` (see
-their **Notes**); the keys below take one struct per line:
+their rows); the keys below take one struct per line:
 
 - `(Field=value,Field=value)` is a struct; fields left out keep their default.
 - `(value,value)` is a list, and `((...),(...))` a list of structs.

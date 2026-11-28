@@ -31,7 +31,8 @@ How to change a setting: [Edit server INI files](../../how-to/edit-ini.md).
 - **Raising changes**: what goes up when the value is raised; `switch` for
   on/off keys. **Raised / True** and **Lowered / False**: the effect of each
   direction. For rows not marked ✔, this text is based on the key's name.
-- **†**: the key has a note in the **Notes** list under its table: special
+- **†**: the key has a note in the **Notes** list under its table (click the
+  † to jump to it): special
   values (for example "0 = no limit"), inverted switches and other details.
 - **Load test**: every number and on/off key was set to a non-default value
   on a test server and confirmed to load from the file and section shown,

@@ -11,7 +11,7 @@ Applies to server version 98.9 (Steam build 26749470). How to read the tables: [
 | `ActiveMods` |  | string = (empty) |  |  |  |  |
 | `ActiveTotalConversion` |  | string = (empty) |  |  |  |  |
 | `AdminListURL` |  | string = (empty) |  |  |  |  |
-| `AutoRestartIntervalSeconds` † | ✗ | float = 0 |  | ↑ auto restart interval seconds | Longer | Shorter |
+| `AutoRestartIntervalSeconds` [†](#note-gus-autorestartintervalseconds) | ✗ | float = 0 |  | ↑ auto restart interval seconds | Longer | Shorter |
 | `BadWordListURL` |  | string = (empty) |  |  |  |  |
 | `BadWordWhiteListURL` |  | string = (empty) |  |  |  |  |
 | `BanListURL` |  | string = (empty) |  |  |  |  |
@@ -29,7 +29,7 @@ Applies to server version 98.9 (Steam build 26749470). How to read the tables: [
 
 Notes:
 
-- `AutoRestartIntervalSeconds`: Counts down from server start (seconds).
+- <a id="note-gus-autorestartintervalseconds"></a>`AutoRestartIntervalSeconds`: Counts down from server start (seconds).
 
 **Game.ini `[/Script/ShooterGame.ShooterGameMode]`**
 

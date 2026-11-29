@@ -18,7 +18,7 @@ ark-cli edit ini --instance my-server --file game               # Game.ini
 - `Game.ini` is created on first edit; ARK never creates it.
 - Changes apply on the next start.
 - Which keys exist and their defaults:
-  [Server INI settings](../reference/server-ini-settings.md). ARK writes
+  [Server INI settings](../reference/server-ini/README.md). ARK writes
   only some of them; add the others yourself.
 
 ## Read or change one key
@@ -32,7 +32,8 @@ ark-cli set ini --instance my-server --file gus --section ServerSettings --key M
 ```
 
 If the key appears more than once, `set ini` stops and lists the lines, marking
-which ones ARK wrote (`get ini` shows the same list without changing anything). Some keys are lists (one engram or item per line), so check
+which ones ARK wrote (`get ini` shows the same list without changing anything). Some keys are lists (one engram or item per line; their formats are in
+[List settings](../reference/server-ini/list-settings.md)), so check
 before rerunning with `--replace-all`, which keeps one line. Details:
 [set ini](../reference/cli-commands.md#set-ini).
 

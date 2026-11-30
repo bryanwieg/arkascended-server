@@ -99,7 +99,8 @@ and `ark-server-files` images are removed. After each build, and in this cleanup
 after start and update, ark-cli removes its own build cache: the copies of the
 server files and of the build upload (the build context). Other build cache on
 the host is left alone, except that a large unused upload of another project's
-build, made within the hour before an ARK build, may go too.
+build may go too if it was made during an ARK build or in the hour before that
+build created its server-files image.
 
 - An image a container still uses, running or stopped, keeps all its tags. This
   includes containers of other compose projects on the same host, whose images

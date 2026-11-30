@@ -74,15 +74,20 @@ func arkLabels(buildID string) map[string]string {
 	return map[string]string{"io.ark.server.build_id": buildID}
 }
 
-func TestRemoveOldImagesKeepsOnlyTheCurrentBuildAndNoFilesImages(t *testing.T) {
+func TestRemoveOldImagesKeepsTheFilesImageOfEachKeptBuild(t *testing.T) {
+	files200 := LocalFilesImageRef("200")
+	files100 := LocalFilesImageRef("100")
 	f := &fakeImages{
 		tags: map[string]map[string]string{
 			"ark-server": {
 				"ark-server:latest": "new", "ark-server:98.6": "new", "ark-server:200": "new",
 				"ark-server:98.5": "old", "ark-server:100": "old",
 			},
-			filesRepo: {filesRepo + ":200": "fnew", filesRepo + ":latest": "fnew", filesRepo + ":100": "fold"},
-			baseRepo:  {currentBase: "bnew", baseRepo + ":0123456789ab": "bold"},
+			filesRepo: {
+				files200: "f200", filesRepo + ":200-0123456789ab": "f200other", files100: "f100",
+				filesRepo + ":200": "f200old", filesRepo + ":latest": "f200old",
+			},
+			baseRepo: {currentBase: "bnew", baseRepo + ":0123456789ab": "bold"},
 		},
 		labels: map[string]map[string]string{"ark-server:latest": arkLabels("200")},
 	}
@@ -90,12 +95,32 @@ func TestRemoveOldImagesKeepsOnlyTheCurrentBuildAndNoFilesImages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"ark-server:100", "ark-server:98.5", filesRepo + ":100", filesRepo + ":200", filesRepo + ":latest", baseRepo + ":0123456789ab"}
+	want := []string{"ark-server:100", "ark-server:98.5"}
+	want = append(want, slices.Sorted(slices.Values([]string{
+		files100, filesRepo + ":200", filesRepo + ":200-0123456789ab", filesRepo + ":latest",
+	}))...)
+	want = append(want, baseRepo+":0123456789ab")
 	if !slices.Equal(removed, want) {
 		t.Fatalf("removed %v, want %v", removed, want)
 	}
-	if len(f.tags["ark-server"]) != 3 || len(f.tags[filesRepo]) != 0 || len(f.tags[baseRepo]) != 1 {
+	if len(f.tags["ark-server"]) != 3 || len(f.tags[filesRepo]) != 1 || f.tags[filesRepo][files200] != "f200" || len(f.tags[baseRepo]) != 1 {
 		t.Fatalf("current images must stay, left: %v", f.tags)
+	}
+
+	// Two kept builds: the files image of each stays.
+	f = &fakeImages{
+		tags: map[string]map[string]string{
+			"ark-server": {"ark-server:200-r": "new", "ark-server:100-r": "old"},
+			filesRepo:    {files200: "f200", files100: "f100", filesRepo + ":latest": "fstale"},
+		},
+		labels: map[string]map[string]string{"ark-server:200-r": arkLabels("200"), "ark-server:100-r": arkLabels("100")},
+	}
+	removed, err = testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server:200-r", "ark-server:100-r"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(removed, []string{filesRepo + ":latest"}) || len(f.tags[filesRepo]) != 2 {
+		t.Fatalf("both kept builds' files images must stay, removed %v, left %v", removed, f.tags[filesRepo])
 	}
 }
 

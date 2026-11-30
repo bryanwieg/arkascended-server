@@ -119,7 +119,6 @@ def _rebuild_outdated_latest(
     return seen
 
 
-@pytest.mark.xfail(strict=True, reason="the update's image cleanup still removes every ark-server-files image")
 def test_local_image_rebuild_produces_labeled_image(
     compose_client: DockerClient,
     test_env: dict[str, str],

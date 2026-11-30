@@ -1,0 +1,16 @@
+# ARK server files image: the base (base.dockerfile) plus one ARK build's server files.
+# BASE_IMAGE: ghcr.io/bryanwieg/ark-server-base:<tag> (pulled, or built from base.dockerfile).
+# ark-files/: download.sh's output (steam-client, layers/0..4), moved into the context for this build.
+ARG BASE_IMAGE
+
+FROM ${BASE_IMAGE}
+
+# Proton's STEAM_COMPAT_CLIENT_INSTALL_PATH points at SteamCMD's client files.
+COPY --chown=ark-user:ark-user ark-files/steam-client /home/ark-user/.local/share/Steam
+COPY --chown=ark-user:ark-user ark-files/layers/0 /home/ark-user/ark-server
+COPY --chown=ark-user:ark-user ark-files/layers/1 /home/ark-user/ark-server
+COPY --chown=ark-user:ark-user ark-files/layers/2 /home/ark-user/ark-server
+COPY --chown=ark-user:ark-user ark-files/layers/3 /home/ark-user/ark-server
+COPY --chown=ark-user:ark-user ark-files/layers/4 /home/ark-user/ark-server
+# After the ARK files, so our XAudio redist wins if ARK ever ships the same file.
+RUN cp /home/ark-user/redist/xaudio2_9redist.dll /home/ark-user/ark-server/ShooterGame/Binaries/Win64/

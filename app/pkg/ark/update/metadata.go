@@ -19,6 +19,7 @@ const (
 	ContainerVersionPath      = "/home/ark-user/ARK_SERVER_VERSION"
 	ContainerBuildIDPath      = "/home/ark-user/ARK_SERVER_BUILDID"
 	LocalDockerfilePath       = "dockerfile"
+	LocalFilesDockerfilePath  = "dockerfile.files"
 	LocalLabelsDockerfilePath = "dockerfile.labels"
 	DefaultLocalImageName     = "ark-server"
 	LocalBaseTagSuffix        = "base"
@@ -73,4 +74,10 @@ func FirstNonEmpty(values ...string) string {
 // LocalImageRef returns the tag ark-cli builds for an ARK build with this binary's recipe.
 func LocalImageRef(buildID string) string {
 	return DefaultLocalImageName + ":" + buildID + "-" + arkcontainer.RecipeID()
+}
+
+// LocalFilesImageRef returns the tag of the server files image ark-cli builds for an
+// ARK build with this binary's files recipe.
+func LocalFilesImageRef(buildID string) string {
+	return FilesImageRepo + ":" + buildID + "-" + arkcontainer.FilesRecipeID()
 }

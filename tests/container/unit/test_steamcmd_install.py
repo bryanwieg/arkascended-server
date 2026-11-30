@@ -242,7 +242,9 @@ def test_build_without_a_seed_image_skips_seeding(tmp_path: Path) -> None:
 
 
 def test_download_skips_steamcmd_when_the_cache_has_the_build(tmp_path: Path) -> None:
-    result, calls = run_download(tmp_path, [{"build_id": "100", "depot": "2430931_100.manifest"}], ARK_STEAM_BUILD_ID="100")
+    result, calls = run_download(
+        tmp_path, [{"build_id": "100", "depot": "2430931_100.manifest"}], ARK_STEAM_BUILD_ID="100"
+    )
     assert result.returncode == 0, result.stderr
     assert len(calls) == 1
     # A new container: SteamCMD's home is gone, the cached client files are not.
@@ -272,7 +274,8 @@ def test_download_runs_steamcmd_unless_the_cache_has_the_build(
     assert result.returncode == 0, result.stderr
     manifest = tmp_path / "work/cache/ark-server" / MANIFEST
     if manifest_edit:
-        manifest.write_text(manifest.read_text().replace('"%s"' % manifest_edit[0], '"%s"' % manifest_edit[1]))
+        old, new = manifest_edit
+        manifest.write_text(manifest.read_text().replace(f'"{old}"', f'"{new}"'))
     result, calls = run_download(tmp_path, [{"build_id": env.get("ARK_STEAM_BUILD_ID", "100")}], **env)
     assert result.returncode == 0, result.stderr
     assert len(calls) == 1

@@ -160,6 +160,14 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 	}); err != nil {
 		return BuildResult{}, fmt.Errorf("Error: labeled image build failed: %w", err)
 	}
+	if !reuse {
+		// The files image holds the server files; BuildKit's copy of them is never reused.
+		if reclaimed, err := s.engine.PruneBuildCache(ctx, "ark-files/"); err != nil {
+			s.logger.Warn("could not remove the server files build cache", "error", err)
+		} else {
+			s.logger.Info("removed the server files build cache", "reclaimed_bytes", reclaimed)
+		}
+	}
 	s.logger.Info("build complete", "tag", image)
 	return BuildResult{Image: image, BuildID: buildID, Version: version, Built: true}, nil
 }

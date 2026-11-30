@@ -170,6 +170,9 @@ type buildRig struct {
 	baseID    string
 	free      int64
 	steam     error
+	// prunes[i]: the description filter of a PruneBuildCache call and the builds run before it.
+	prunes   []string
+	pruneErr error
 }
 
 func (r *buildRig) service() *Service {
@@ -210,6 +213,10 @@ func (r *buildRig) service() *Service {
 		CopyFromImageFn: func(_ context.Context, image, src, dst string) error {
 			r.copies = append(r.copies, image+":"+src+" -> "+dst)
 			return r.copyErr
+		},
+		PruneBuildCacheFn: func(_ context.Context, descriptionContains string) (int64, error) {
+			r.prunes = append(r.prunes, fmt.Sprintf("%s after %d builds", descriptionContains, len(r.builds)))
+			return 4096, r.pruneErr
 		},
 	})
 	s.FetchText = func(string) (string, error) { return steamBuild200, r.steam }
@@ -398,6 +405,44 @@ func TestBuildLocalImageBuildsTheFilesImage(t *testing.T) {
 			t.Fatalf("builds %+v, want no stage 1 build after the files build failed", r.builds)
 		}
 	})
+}
+
+// TestBuildLocalImagePrunesArkBuildCache: a build that built the files image ends by
+// pruning ARK's server-file build cache; a reuse build prunes nothing; a failed prune is a warning.
+func TestBuildLocalImagePrunesArkBuildCache(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		reuse      bool
+		pruneErr   error
+		wantPrunes string
+		wantLog    string
+	}{
+		{name: "full build", wantPrunes: "[ark-files/ after 4 builds]", wantLog: "level=INFO msg=\"removed the server files build cache\" reclaimed_bytes=4096"},
+		{name: "reuse build", reuse: true, wantPrunes: "[]"},
+		{name: "prune fails", pruneErr: errors.New("daemon gone"), wantPrunes: "[ark-files/ after 4 builds]", wantLog: "level=WARN msg=\"could not remove the server files build cache\" error=\"daemon gone\""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newBuildRig()
+			r.exists[LocalFilesImageRef("200")] = tc.reuse
+			r.pruneErr = tc.pruneErr
+			s := r.service()
+			var logs bytes.Buffer
+			s.logger = slog.New(slog.NewTextHandler(&logs, nil))
+			result, err := s.BuildLocalImage(context.Background(), t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result != (BuildResult{Image: LocalImageRef("200"), BuildID: "200", Version: "98.6", Built: true}) {
+				t.Fatalf("result %+v", result)
+			}
+			if got := fmt.Sprint(r.prunes); got != tc.wantPrunes {
+				t.Fatalf("prunes %s, want %s", got, tc.wantPrunes)
+			}
+			if tc.wantLog != "" && !strings.Contains(logs.String(), tc.wantLog) {
+				t.Fatalf("logs %q, want %q", logs.String(), tc.wantLog)
+			}
+		})
+	}
 }
 
 func TestBuildLocalImageSkipsExistingBuild(t *testing.T) {

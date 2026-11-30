@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -147,7 +148,8 @@ def test_local_image_rebuild_produces_labeled_image(
 
     Expected:
         - Both update instance runs exit zero (the builds succeed).
-        - The first run leaves one ark-server-files:<build-id>-<files recipe> image.
+        - The first run leaves one ark-server-files:<build-id>-<files recipe> image
+          and no build cache record whose step text contains ark-files/.
         - The second run starts no ark-steamcmd-build- container and leaves that
           files image's ID unchanged.
         - The rebuilt ark-server:latest image has a non-empty
@@ -204,6 +206,14 @@ def test_local_image_rebuild_produces_labeled_image(
         f"the full build must leave one files image for build {first_build}, saw {files_tags}"
     )
     files_id = compose_client.image.inspect(files_tags[0]).id
+    # The Python SDK cannot list build cache records with their step text.
+    disk = run_cmd(
+        ["docker", "system", "df", "-v", "--format", "json"], env=test_env, cwd=repo_root, capture_output=True
+    )
+    leftover_cache = [
+        r["Description"] for r in json.loads(disk.stdout)["BuildCache"] if "ark-files/" in r["Description"]
+    ]
+    assert not leftover_cache, f"the full build must remove the server files build cache, saw {leftover_cache}"
 
     steamcmd_runs = _rebuild_outdated_latest(
         compose_client, run_cmd, ark_cli, instance, env, repo_root, test_artifact_dir / "relabel-2"

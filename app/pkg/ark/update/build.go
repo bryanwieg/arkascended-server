@@ -196,7 +196,7 @@ func (s *Service) downloadServerFiles(ctx context.Context, stateDir, filesDir, b
 		Name:   fmt.Sprintf("ark-steamcmd-build-%x", stateSum[:6]),
 		Image:  steamcmdImage,
 		Cmd:    []string{"bash", "/src/download.sh", "/work"},
-		Env:    []string{"ARK_STEAM_BUILD_ID=" + buildID},
+		Env:    []string{"ARK_STEAM_BUILD_ID=" + buildID, "ARK_BUILD_NO_CACHE=" + envOrDefault("ARK_BUILD_NO_CACHE", "")},
 		Binds:  []string{filesDir + ":/src:ro", workDir + ":/work"},
 		User:   user,
 		Output: s.Output,

@@ -460,7 +460,7 @@ func TestBuildLocalImageRunsSteamCMDThroughEngine(t *testing.T) {
 			run := r.runs[0]
 			if run.Name != "ark-steamcmd-build-"+hex.EncodeToString(sum[:])[:12] || run.Image != "arkascended-steamcmd" ||
 				strings.Join(run.Cmd, " ") != "bash /src/download.sh /work" ||
-				strings.Join(run.Env, " ") != "ARK_STEAM_BUILD_ID=200" ||
+				strings.Join(run.Env, " ") != "ARK_STEAM_BUILD_ID=200 ARK_BUILD_NO_CACHE=" ||
 				strings.Join(run.Binds, " ") != filesDir+":/src:ro "+workDir+":/work" ||
 				run.User != tc.wantUser || run.Output != &output {
 				t.Fatalf("steamcmd run %+v", run)

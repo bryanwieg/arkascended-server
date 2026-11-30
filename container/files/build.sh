@@ -13,6 +13,7 @@
 #   ARK_DEPOTCACHE_SEED_IMAGE  image to take SteamCMD's depot manifests from when work/cache
 #                         has none yet (caches from before they were kept); default
 #                         ark-server:latest, skipped when it doesn't exist
+#   ARK_BUILD_NO_CACHE    any value runs SteamCMD even when work/cache has the build
 #   WORK_DIR              work folder; default ./work. work/cache keeps the SteamCMD
 #                         install (about 12 GB) so later builds download only changed
 #                         files; work/out is rebuilt each run
@@ -57,6 +58,7 @@ fi
 # shellcheck disable=SC2086 # STEAMCMD_DOCKER_OPTS holds separate options
 if ! "$rt" run --rm ${STEAMCMD_DOCKER_OPTS:-} "${user[@]}" \
   -e ARK_STEAM_BUILD_ID="$build_id" \
+  -e ARK_BUILD_NO_CACHE="${ARK_BUILD_NO_CACHE:-}" \
   -v "$root:/src:ro" -v "$work:/work" \
   arkascended-steamcmd bash /src/download.sh /work; then
   rm -rf "$work/out"

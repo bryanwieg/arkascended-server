@@ -115,7 +115,14 @@ does it through the engine API, with no bash or container CLI on the host:
 applies only there. Work folder `<compose dir>/.ark-manage/build/work`:
 
 - `work/cache`: persistent SteamCMD install (~12 GB); later updates download only
-  changed files.
+  changed files. When its app manifest already has the target build fully
+  installed (`buildid` matches, `StateFlags` 4), `download.sh` skips SteamCMD
+  and builds `work/out` from the cache. *Why:* a rebuild for a new image recipe
+  (same ARK build) would otherwise spend minutes on a `validate` that reads every
+  file and downloads nothing. `ARK_BUILD_NO_CACHE` forces the SteamCMD run.
+- `work/cache/steam-client`: SteamCMD's client files from the last download,
+  which the image ships (Proton needs them). A skipped run has no SteamCMD home
+  of its own, so it uses these; a cache without them runs SteamCMD once.
 - `work/cache/depotcache`: SteamCMD's depot manifests, copied into the throwaway
   container's Steam home before the download and back after. An update needs the
   installed build's manifest; Steam refuses superseded manifests to anonymous
@@ -176,7 +183,8 @@ on `main` it publishes only the base (see [ci.md](ci.md)).
 ### Build environment variables
 
 - `ARK_BUILD_NO_CACHE`: any non-empty value disables the cache for the stage-1
-  (`container/dockerfile`) build. Used by integration tests to force a real build.
+  (`container/dockerfile`) build and runs SteamCMD (with `validate`) even when
+  `work/cache` already has the build. Used by integration tests to force a real build.
   Not needed for ARK updates; changed server files miss the `COPY` cache anyway.
 - `ARK_BUILD_REQUIRED_FREE_GB` (default `70`): minimum free GiB in `.ark-manage`, minus the size of the SteamCMD cache already in `.ark-manage/build/work/cache`.
   Must be a positive integer. A rebuild with an existing SteamCMD install used

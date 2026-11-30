@@ -41,7 +41,7 @@ if run.get("depot"):
 if run.get("build_id"):
     (install_dir / "steamapps").mkdir(parents=True, exist_ok=True)
     (install_dir / "steamapps/appmanifest_2430930.acf").write_text(
-        '"AppState"\n{\n\t"buildid"\t\t"%s"\n}\n' % run["build_id"])
+        '"AppState"\n{\n\t"StateFlags"\t\t"4"\n\t"buildid"\t\t"%s"\n}\n' % run["build_id"])
 print(run.get("output", ""))
 sys.exit(run.get("exit", 0))
 """
@@ -141,9 +141,9 @@ def test_unknown_failure_reports_the_exit_code(tmp_path: Path) -> None:
     assert (tmp_path / "failure").read_text() == "SteamCMD download failed: exit code 5\n"
 
 
-def run_download(tmp_path: Path, runs: list[dict]) -> tuple[subprocess.CompletedProcess, list[dict]]:
+def run_download(tmp_path: Path, runs: list[dict], **env: str) -> tuple[subprocess.CompletedProcess, list[dict]]:
     """Run download.sh on work dir tmp_path/work with the fake steamcmd."""
-    return run_install(tmp_path, runs, script=DOWNLOAD, args=(str(tmp_path / "work"),))
+    return run_install(tmp_path, runs, script=DOWNLOAD, args=(str(tmp_path / "work"),), **env)
 
 
 def test_download_keeps_the_depot_cache_between_runs(tmp_path: Path) -> None:
@@ -235,3 +235,50 @@ def test_build_without_a_seed_image_skips_seeding(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     assert not any(c[0] == "create" for c in calls)
     assert not (tmp_path / "work/cache/depotcache").exists()
+
+
+def test_download_skips_steamcmd_when_the_cache_has_the_build(tmp_path: Path) -> None:
+    result, calls = run_download(tmp_path, [{"build_id": "100", "depot": "2430931_100.manifest"}], ARK_STEAM_BUILD_ID="100")
+    assert result.returncode == 0, result.stderr
+    assert len(calls) == 1
+    # A new container: SteamCMD's home is gone, the cached client files are not.
+    shutil.rmtree(tmp_path / "home")
+    shutil.rmtree(tmp_path / "work/out")
+    result, calls = run_download(tmp_path, [], ARK_STEAM_BUILD_ID="100")
+    assert result.returncode == 0, result.stderr
+    assert calls == []
+    assert "skipping the SteamCMD download" in result.stdout
+    assert (tmp_path / "work/out/steam-client/depotcache/2430931_100.manifest").is_file()
+    assert (tmp_path / "work/out/layers/0/steamapps/appmanifest_2430930.acf").is_file()
+
+
+@pytest.mark.parametrize(
+    ("env", "manifest_edit"),
+    [
+        ({"ARK_STEAM_BUILD_ID": "200"}, None),  # a new build
+        ({"ARK_STEAM_BUILD_ID": "100", "ARK_BUILD_NO_CACHE": "1"}, None),
+        ({}, None),  # no build to compare with
+        ({"ARK_STEAM_BUILD_ID": "100"}, ("4", "6")),  # not fully installed
+    ],
+)
+def test_download_runs_steamcmd_unless_the_cache_has_the_build(
+    tmp_path: Path, env: dict[str, str], manifest_edit: tuple[str, str] | None
+) -> None:
+    result, _ = run_download(tmp_path, [{"build_id": "100"}], ARK_STEAM_BUILD_ID="100")
+    assert result.returncode == 0, result.stderr
+    manifest = tmp_path / "work/cache/ark-server" / MANIFEST
+    if manifest_edit:
+        manifest.write_text(manifest.read_text().replace('"%s"' % manifest_edit[0], '"%s"' % manifest_edit[1]))
+    result, calls = run_download(tmp_path, [{"build_id": env.get("ARK_STEAM_BUILD_ID", "100")}], **env)
+    assert result.returncode == 0, result.stderr
+    assert len(calls) == 1
+
+
+def test_download_runs_steamcmd_for_a_cache_without_client_files(tmp_path: Path) -> None:
+    """A cache from before the client files were kept has the build but nothing to ship as the client."""
+    manifest = tmp_path / "work/cache/ark-server" / MANIFEST
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text('"AppState"\n{\n\t"StateFlags"\t\t"4"\n\t"buildid"\t\t"100"\n}\n')
+    result, calls = run_download(tmp_path, [{"build_id": "100"}], ARK_STEAM_BUILD_ID="100")
+    assert result.returncode == 0, result.stderr
+    assert len(calls) == 1

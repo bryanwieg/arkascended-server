@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	arkcontainer "ark-container"
 	"pkg/ark"
@@ -87,6 +88,90 @@ func (s *Service) RemoveOldImages(ctx context.Context, keep []string) ([]string,
 		errs = append(errs, fmt.Errorf("prune dangling images: %w", err))
 	}
 	return removed, errors.Join(errs...)
+}
+
+// contextAnchorWindow is how long before a files image's creation its build's
+// context upload can be: Docker keeps nothing that ties an upload to its build.
+const contextAnchorWindow = time.Hour
+
+// minContextRecordSize keeps small context uploads of other projects' builds out.
+const minContextRecordSize = 1 << 30
+
+// pruneArkBuildCache prunes ARK's build-cache records: the ark-files/ steps, and
+// unused context uploads of at least 1 GiB created in the hour before a local
+// server-files image's creation or, when since is set, between since and now.
+// Every record built on one goes with it, children first. Returns the bytes
+// reclaimed, also when an error stops it.
+func (s *Service) pruneArkBuildCache(ctx context.Context, since time.Time) (int64, error) {
+	records, err := s.engine.BuildCacheRecords(ctx)
+	if err != nil {
+		return 0, err
+	}
+	tags, err := s.engine.ImageTags(ctx, FilesImageRepo)
+	if err != nil {
+		return 0, fmt.Errorf("list %s images: %w", FilesImageRepo, err)
+	}
+	type window struct{ from, to time.Time }
+	var windows []window
+	for _, ref := range slices.Sorted(maps.Keys(tags)) {
+		created, err := s.engine.ImageCreated(ctx, ref)
+		if err != nil {
+			s.logger.Debug("files image anchors no build context", "image", ref, "error", err)
+			continue
+		}
+		windows = append(windows, window{created.Add(-contextAnchorWindow), created})
+	}
+	if !since.IsZero() {
+		windows = append(windows, window{since, time.Now()})
+	}
+	isArks := func(r ark.BuildCacheRecord) bool {
+		if strings.Contains(r.Description, "ark-files/") {
+			return true
+		}
+		isContext := strings.HasPrefix(r.Description, "http url http://build-context-") || r.Description == "copy /context /"
+		if !isContext || r.InUse || r.Size < minContextRecordSize {
+			return false
+		}
+		return slices.ContainsFunc(windows, func(w window) bool {
+			return !r.CreatedAt.Before(w.from) && !r.CreatedAt.After(w.to)
+		})
+	}
+
+	children := map[string][]string{}
+	for _, r := range records {
+		for _, p := range r.Parents {
+			children[p] = append(children[p], r.ID)
+		}
+	}
+	// The daemon refuses to prune a record while one built on it exists, so
+	// a post-order walk over children prunes every descendant before its parent.
+	visited := map[string]bool{}
+	var order []string
+	var visit func(id string)
+	visit = func(id string) {
+		if visited[id] {
+			return
+		}
+		visited[id] = true
+		for _, c := range children[id] {
+			visit(c)
+		}
+		order = append(order, id)
+	}
+	for _, r := range records {
+		if isArks(r) {
+			visit(r.ID)
+		}
+	}
+	var reclaimed int64
+	for _, id := range order {
+		freed, err := s.engine.PruneBuildCacheRecord(ctx, id)
+		if err != nil {
+			return reclaimed, err
+		}
+		reclaimed += freed
+	}
+	return reclaimed, nil
 }
 
 // splitImageRef returns an image reference's repository and its "repo:tag" form as

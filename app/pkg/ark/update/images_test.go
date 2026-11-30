@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	arkcontainer "ark-container"
 	"pkg/ark"
@@ -205,4 +206,153 @@ func TestSplitImageRef(t *testing.T) {
 	if repo, _, ok := splitImageRef("ark-server:1@sha256:abc"); ok || repo != "ark-server" {
 		t.Errorf("digest ref: got repo %q ok %v", repo, ok)
 	}
+}
+
+// fakeBuildCache is a daemon's build cache that, like Docker, refuses to prune a
+// record while one built on it exists.
+type fakeBuildCache struct {
+	records    []ark.BuildCacheRecord
+	filesImage map[string]time.Time // files image reference -> creation time
+	listErr    error
+	pruneErr   map[string]error
+	pruned     []string
+}
+
+func (f *fakeBuildCache) engine() *arktest.MockEngine {
+	return &arktest.MockEngine{
+		BuildCacheRecordsFn: func(context.Context) ([]ark.BuildCacheRecord, error) { return f.records, f.listErr },
+		ImageTagsFn: func(_ context.Context, repo string) (map[string]string, error) {
+			out := map[string]string{}
+			for ref := range f.filesImage {
+				if repo == filesRepo {
+					out[ref] = "id-" + ref
+				}
+			}
+			return out, nil
+		},
+		ImageCreatedFn: func(_ context.Context, ref string) (time.Time, error) {
+			created, ok := f.filesImage[ref]
+			if !ok || created.IsZero() {
+				return time.Time{}, fmt.Errorf("image %q: %w", ref, ark.ErrNotFound)
+			}
+			return created, nil
+		},
+		PruneBuildCacheRecordFn: func(_ context.Context, id string) (int64, error) {
+			if err := f.pruneErr[id]; err != nil {
+				return 0, err
+			}
+			for _, r := range f.records {
+				if slices.Contains(r.Parents, id) && !slices.Contains(f.pruned, r.ID) {
+					return 0, fmt.Errorf("record %s has child %s", id, r.ID)
+				}
+			}
+			i := slices.IndexFunc(f.records, func(r ark.BuildCacheRecord) bool { return r.ID == id })
+			if i < 0 || slices.Contains(f.pruned, id) {
+				return 0, nil
+			}
+			f.pruned = append(f.pruned, id)
+			return f.records[i].Size, nil
+		},
+	}
+}
+
+func TestPruneArkBuildCacheSelectsOnlyArkRecords(t *testing.T) {
+	const gib = int64(1) << 30
+	now := time.Now()
+	built := now.Add(-time.Hour)
+	filesImage := map[string]time.Time{LocalFilesImageRef("200"): built}
+	rec := func(id, desc string, size int64, created time.Time, parents ...string) ark.BuildCacheRecord {
+		return ark.BuildCacheRecord{ID: id, Description: desc, Size: size, CreatedAt: created, Parents: parents}
+	}
+	httpCtx := "http url http://build-context-x"
+	copyCtx := "copy /context /"
+	run := func(t *testing.T, f *fakeBuildCache, since time.Time) (int64, error) {
+		t.Helper()
+		return testService(f.engine()).pruneArkBuildCache(context.Background(), since)
+	}
+
+	t.Run("ark records and their children, children first", func(t *testing.T) {
+		f := &fakeBuildCache{filesImage: filesImage, records: []ark.BuildCacheRecord{
+			rec("files", "[2/8] COPY ark-files/layers/0 /opt/ark", 3*gib, built.Add(-time.Minute)),
+			rec("http", httpCtx, 12*gib, built.Add(-3*time.Minute)),
+			rec("child", "[3/8] RUN chmod", 5, built, "files"),
+			rec("copy", copyCtx, 12*gib, built.Add(-3*time.Minute)),
+			rec("other", "[1/2] RUN true", 7, built),
+		}}
+		reclaimed, err := run(t, f, time.Time{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(slices.Sorted(slices.Values(f.pruned)), []string{"child", "copy", "files", "http"}) {
+			t.Fatalf("pruned %v", f.pruned)
+		}
+		if slices.Index(f.pruned, "child") > slices.Index(f.pruned, "files") {
+			t.Fatalf("child pruned after its parent: %v", f.pruned)
+		}
+		if reclaimed != 27*gib+5 {
+			t.Fatalf("reclaimed %d", reclaimed)
+		}
+	})
+
+	t.Run("context records outside the rules stay", func(t *testing.T) {
+		inUse := rec("inuse", httpCtx, 12*gib, built.Add(-3*time.Minute))
+		inUse.InUse = true
+		f := &fakeBuildCache{filesImage: filesImage, records: []ark.BuildCacheRecord{
+			rec("old", httpCtx, 2*gib, built.Add(-2*time.Hour)),
+			rec("small", copyCtx, 100<<20, built.Add(-3*time.Minute)),
+			inUse,
+			rec("text", "[1/3] COPY context /src", 12*gib, built.Add(-3*time.Minute)),
+		}}
+		if _, err := run(t, f, time.Time{}); err != nil || len(f.pruned) != 0 {
+			t.Fatalf("pruned %v, err %v", f.pruned, err)
+		}
+	})
+
+	t.Run("no files image and no since: only ark-files records", func(t *testing.T) {
+		f := &fakeBuildCache{records: []ark.BuildCacheRecord{
+			rec("files", "COPY ark-files/layers/1", 1, now),
+			rec("child", "RUN x", 1, now, "files"),
+			rec("http", httpCtx, 12*gib, now.Add(-time.Minute)),
+		}}
+		if _, err := run(t, f, time.Time{}); err != nil || !slices.Equal(f.pruned, []string{"child", "files"}) {
+			t.Fatalf("pruned %v, err %v", f.pruned, err)
+		}
+	})
+
+	t.Run("since anchors the attempt", func(t *testing.T) {
+		f := &fakeBuildCache{records: []ark.BuildCacheRecord{rec("http", httpCtx, 12*gib, now.Add(-8*time.Minute))}}
+		if _, err := run(t, f, now.Add(-10*time.Minute)); err != nil || !slices.Equal(f.pruned, []string{"http"}) {
+			t.Fatalf("pruned %v, err %v", f.pruned, err)
+		}
+	})
+
+	t.Run("a files image without a creation time anchors nothing", func(t *testing.T) {
+		f := &fakeBuildCache{
+			filesImage: map[string]time.Time{LocalFilesImageRef("100"): {}, LocalFilesImageRef("200"): built},
+			records: []ark.BuildCacheRecord{
+				rec("http", httpCtx, 12*gib, built.Add(-3*time.Minute)),
+				rec("files", "COPY ark-files/x", 1, built),
+			},
+		}
+		if _, err := run(t, f, time.Time{}); err != nil || !slices.Equal(slices.Sorted(slices.Values(f.pruned)), []string{"files", "http"}) {
+			t.Fatalf("pruned %v, err %v", f.pruned, err)
+		}
+	})
+
+	t.Run("errors return what was reclaimed", func(t *testing.T) {
+		f := &fakeBuildCache{listErr: errors.New("daemon down")}
+		if n, err := run(t, f, time.Time{}); err == nil || n != 0 {
+			t.Fatalf("list error: reclaimed %d, err %v", n, err)
+		}
+		f = &fakeBuildCache{
+			records: []ark.BuildCacheRecord{
+				rec("files", "COPY ark-files/x", 10, now),
+				rec("child", "RUN x", 3, now, "files"),
+			},
+			pruneErr: map[string]error{"files": errors.New("prune failed")},
+		}
+		if n, err := run(t, f, time.Time{}); err == nil || n != 3 {
+			t.Fatalf("prune error: reclaimed %d, err %v", n, err)
+		}
+	})
 }

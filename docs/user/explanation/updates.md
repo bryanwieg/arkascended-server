@@ -16,6 +16,12 @@ new image even when ARK hasn't updated.
 - The first `start instance` builds the image if it does not exist yet and
   pins compose to `ark-server:<build-id>-<recipe-id>`. If that image already
   exists, no build happens.
+- The server files are built first into their own image,
+  `ark-server-files:<steam build id>-<files recipe id>`, and the server image is
+  built on it. A rebuild for a new `ark-cli` on the same ARK build reuses that
+  image, so it downloads nothing and copies no server files; only a new ARK
+  build, a changed server-files recipe or base image, or `ARK_BUILD_NO_CACHE`
+  rebuilds it.
 - SteamCMD runs in a throwaway container. Its install is cached in
   `<compose dir>/.ark-manage/build/work/cache` (about 12 GB, kept), with
   SteamCMD's depot manifests, so later updates download only changed files.
@@ -87,8 +93,11 @@ was run with it set; its alerts name the scheduler container, not the host.
 
 After `update instance`, and after every `start instance` or `restart instance`,
 the CLI keeps each instance's current image and its previous image (the
-rollback image). Older `ark-server` images, all temporary `ark-server-files`
-images and unused build cache are removed.
+rollback image), plus the `ark-server-files` image of each kept image's ARK
+build, which the next build for that ARK build starts from. Older `ark-server`
+and `ark-server-files` images are removed. After each build, the build cache of
+the server-file copy steps is removed; other build cache on the host is left
+alone.
 
 - An image a container still uses, running or stopped, keeps all its tags. This
   includes containers of other compose projects on the same host, whose images

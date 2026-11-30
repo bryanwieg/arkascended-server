@@ -122,7 +122,7 @@ without it. See [restore-backup.md](../how-to/restore-backup.md).
 | `ARK_TMP_DIR` | `./.ark-tmp/` (CWD) | Temporary directory for CLI operations. |
 | `RCON_HOST`, `RCON_PORT` | unset | When set, passed into the container for `save instance`, overriding the container values. |
 | `ARK_STEAM_API_URL` | `https://api.steamcmd.net/v1/info/2430930` | Steam app-info endpoint for update checks. For testing. |
-| `ARK_BUILD_NO_CACHE` | unset | Any non-empty value builds the image without layer cache and re-checks every server file with SteamCMD, even when the cached download already has the build. |
+| `ARK_BUILD_NO_CACHE` | unset | Any non-empty value builds the image without layer cache, ignores an existing server files image (`ark-server-files`) and rebuilds it, and re-checks every server file with SteamCMD, even when the cached download already has the build. |
 | `ARK_BUILD_REQUIRED_FREE_GB` | `70` | GiB that must be free in `<compose dir>/.ark-manage` before an image build, minus the size of the SteamCMD cache already in `.ark-manage/build/work/cache`; positive integer. |
 | `ARK_UPDATE_WEBHOOK_URL` | unset | `http`/`https` URL. On update result `build_failed`, `rolled_back` or `rollback_failed`, POSTs `{"content": "<host>: ARK update of <instance> <result>: <from> -> <to>. <message>"}` (Discord webhook format). A bad URL or failed post only warns. For scheduled updates, set it before `enable scheduler`, which copies it into the scheduler (stored in plain text in `docker-compose.yaml`); rerunning `enable scheduler` without it removes it. Alerts from scheduled updates name the scheduler container as `<host>`, not the host. |
 | `TERM` | | `dumb` disables the progress spinner. |

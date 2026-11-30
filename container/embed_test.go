@@ -5,10 +5,13 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func TestExtractWritesRecipe(t *testing.T) {
@@ -18,6 +21,7 @@ func TestExtractWritesRecipe(t *testing.T) {
 	}
 	for _, name := range []string{
 		"dockerfile",
+		"dockerfile.files",
 		"base.dockerfile",
 		"files/build.sh",
 		"scripts/runtime/container-entrypoint.py",
@@ -91,6 +95,46 @@ func TestBaseDockerfileCopiesNothingFromContext(t *testing.T) {
 		fields := strings.Fields(scanner.Text())
 		if len(fields) > 0 && (fields[0] == "COPY" || fields[0] == "ADD") && !strings.Contains(scanner.Text(), "--from=") {
 			t.Errorf("base.dockerfile:%d copies from the build context: %s", line, scanner.Text())
+		}
+	}
+}
+
+func TestFilesRecipeIDHashesTheFilesRecipe(t *testing.T) {
+	if !regexp.MustCompile(`^[0-9a-f]{12}$`).MatchString(FilesRecipeID()) {
+		t.Fatalf("FilesRecipeID() = %q, want 12 lowercase hex characters", FilesRecipeID())
+	}
+	recipe := fstest.MapFS{}
+	err := fs.WalkDir(FS, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		data, err := FS.ReadFile(name)
+		recipe[name] = &fstest.MapFile{Data: data}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filesRecipeID(recipe)
+	if want != FilesRecipeID() {
+		t.Fatalf("filesRecipeID(copy of FS) = %q, FilesRecipeID() = %q", want, FilesRecipeID())
+	}
+	changed := func(name string) string {
+		edited := fstest.MapFS{}
+		for k, v := range recipe {
+			edited[k] = v
+		}
+		edited[name] = &fstest.MapFile{Data: append(bytes.Clone(recipe[name].Data), "\n# changed"...)}
+		return filesRecipeID(edited)
+	}
+	for _, name := range []string{"base.dockerfile", "dockerfile.files", "files/download.sh"} {
+		if changed(name) == want {
+			t.Errorf("changing %s kept the files recipe ID", name)
+		}
+	}
+	for _, name := range []string{"dockerfile", "scripts/runtime/container-entrypoint.py"} {
+		if changed(name) != want {
+			t.Errorf("changing %s changed the files recipe ID", name)
 		}
 	}
 }

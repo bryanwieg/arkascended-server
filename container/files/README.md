@@ -2,10 +2,11 @@
 
 Downloads the ARK: Survival Ascended dedicated server (Steam app 2430930) with
 SteamCMD into `$WORK_DIR/out`; it builds no image. The caller moves `out` into
-the build context as `ark-files/`, which the runtime [`dockerfile`](../dockerfile)
-copies from. Callers: [`.github/build-image.sh`](../../.github/build-image.sh)
+the build context as `ark-files/` for the server files image build
+([`dockerfile.files`](../dockerfile.files)), which copies from it; the runtime
+[`dockerfile`](../dockerfile) builds on that image. Callers: [`.github/build-image.sh`](../../.github/build-image.sh)
 runs `build.sh`; `update instance` (`app/pkg/ark/update/build.go`) runs
-`download.sh` the same way from Go. Cache and design: [image-build.md](../../docs/dev/reference/image-build.md#server-files-image).
+`download.sh` the same way from Go. Cache and design: [image-build.md](../../docs/dev/reference/image-build.md#files-image).
 
 | File | Role |
 |------|------|

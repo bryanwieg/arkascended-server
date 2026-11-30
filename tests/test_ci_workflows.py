@@ -69,6 +69,7 @@ def test_smoke_paths() -> None:
     smoke = [
         "container/base.dockerfile",
         "container/dockerfile",
+        "container/dockerfile.files",
         "container/files/build.sh",
         "container/files/download.sh",
         "container/files/steamcmd.dockerfile",

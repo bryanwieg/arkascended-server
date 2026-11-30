@@ -237,6 +237,16 @@ became full 12 GB downloads, and raising the limits needs host config on every
 machine. The install is cached in `.ark-manage/build/work/cache`, outside
 BuildKit's control. Don't move SteamCMD back into the runtime build.
 
+The server files become an image of their own, `ark-server-files:<build-id>-<files
+recipe ID>`, kept per ARK build, and stage 1 builds on it. *Why:* BuildKit's cache
+of the server-file `COPY` layers is evicted and pruned, so a script-only rebuild
+could copy ~12 GB again; a tagged image stays until image cleanup removes it. The
+files recipe ID covers only what decides those layers (the base and files
+dockerfiles and `files/`), so script changes reuse it. Since the image holds the
+files, BuildKit's copy is dead weight: each build removes the cache records whose
+step names `ark-files/`, and only those, because the daemon's other build cache
+may belong to other projects.
+
 `ark-cli` drives that container and every image build through the engine API
 (`RunContainer`, `CopyFromImage`, `BuildImage`), not by running
 `container/files/build.sh`. *Why:* the scheduler container has no shell or

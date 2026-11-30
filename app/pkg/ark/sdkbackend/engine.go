@@ -431,8 +431,59 @@ func (e *SDKEngine) PruneDangling(ctx context.Context) error {
 	if _, err := e.cli.ImagePrune(ctx, dockerclient.ImagePruneOptions{Filters: dockerclient.Filters{}.Add("dangling", "true")}); err != nil {
 		return err
 	}
-	_, err := e.cli.BuildCachePrune(ctx, dockerclient.BuildCachePruneOptions{})
-	return err
+	return nil
+}
+
+func (e *SDKEngine) PruneBuildCache(ctx context.Context, descriptionContains string) (int64, error) {
+	e.logger.Debug("PruneBuildCache", "description_contains", descriptionContains)
+	if descriptionContains == "" {
+		return 0, errors.New("prune build cache: empty description filter")
+	}
+	usage, err := e.cli.DiskUsage(ctx, dockerclient.DiskUsageOptions{BuildCache: true, Verbose: true})
+	if err != nil {
+		return 0, fmt.Errorf("list build cache: %w", err)
+	}
+	children := map[string][]string{}
+	matches := []string{}
+	for _, r := range usage.BuildCache.Items {
+		if r.ID == "" {
+			continue
+		}
+		for _, p := range r.Parents {
+			children[p] = append(children[p], r.ID)
+		}
+		if strings.Contains(r.Description, descriptionContains) {
+			matches = append(matches, r.ID)
+		}
+	}
+	// The daemon refuses to prune a record while one built on it exists, so
+	// a post-order walk over children prunes every descendant before its parent.
+	visited := map[string]bool{}
+	order := []string{}
+	var visit func(id string)
+	visit = func(id string) {
+		if visited[id] {
+			return
+		}
+		visited[id] = true
+		for _, c := range children[id] {
+			visit(c)
+		}
+		order = append(order, id)
+	}
+	for _, id := range matches {
+		visit(id)
+	}
+	var reclaimed int64
+	for _, id := range order {
+		// One id per call: the prune filter takes a single id value.
+		res, err := e.cli.BuildCachePrune(ctx, dockerclient.BuildCachePruneOptions{All: true, Filters: dockerclient.Filters{}.Add("id", id)})
+		if err != nil {
+			return reclaimed, fmt.Errorf("prune build cache record %s: %w", id, err)
+		}
+		reclaimed += int64(res.Report.SpaceReclaimed) //nolint:gosec // G115: bytes the daemon freed, far below 2^63
+	}
+	return reclaimed, nil
 }
 
 func (e *SDKEngine) Rootless(ctx context.Context) (bool, error) {

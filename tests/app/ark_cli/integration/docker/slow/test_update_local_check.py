@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -74,6 +75,51 @@ def test_update_check_local_against_real_steam_api(
     assert "skip" in row[0] or "update" in row[0], f"expected skip or update action in row: {row[0]}"
 
 
+def _rebuild_outdated_latest(
+    compose_client: DockerClient,
+    run_cmd: Callable[..., object],
+    cli: Path,
+    instance: str,
+    env: dict[str, str],
+    cwd: Path,
+    relabel_dir: Path,
+) -> list[str]:
+    """Make ark-server:latest look outdated, run update instance; return the SteamCMD containers seen."""
+    original_id = compose_client.image.inspect("ark-server:latest").id
+    real_build = image_label(compose_client, "ark-server:latest", "io.ark.server.build_id")
+    assert real_build.isdigit(), f"ark-server:latest needs a numeric build_id label, got {real_build!r}"
+    real_tag = f"ark-server:{real_build}-{image_label(compose_client, 'ark-server:latest', 'io.ark.recipe')}"
+    seen: list[str] = []
+    done = threading.Event()
+
+    def poll_steamcmd() -> None:
+        while not done.wait(1):
+            seen.extend(
+                c.name for c in compose_client.container.list(all=True) if c.name.startswith("ark-steamcmd-build-")
+            )
+
+    # The future keeps an engine error from the poll, so the test cannot pass unchecked.
+    pool = ThreadPoolExecutor(max_workers=1)
+    relabel_image(compose_client, "ark-server:latest", {"io.ark.server.build_id": "1"}, relabel_dir)
+    relabeled_id = compose_client.image.inspect("ark-server:latest").id
+    poller = pool.submit(poll_steamcmd)
+    try:
+        # Untag only: the original image stays reachable through its ark-server:<version> tag.
+        # A killed earlier run may already have removed it.
+        if compose_client.image.exists(real_tag):
+            compose_client.image.remove(real_tag, force=False)
+        run_cmd([str(cli), "update", "instance", "--instance", instance], env=env, cwd=cwd)
+    finally:
+        done.set()
+        # A failed build must not leave the fake-labeled image as ark-server:latest.
+        if compose_client.image.inspect("ark-server:latest").id == relabeled_id:
+            compose_client.image.tag(original_id, "ark-server:latest")
+            compose_client.image.tag(original_id, real_tag)
+            compose_client.image.remove(relabeled_id, force=False)
+    poller.result()
+    return seen
+
+
 def test_local_image_rebuild_produces_labeled_image(
     compose_client: DockerClient,
     test_env: dict[str, str],
@@ -83,24 +129,29 @@ def test_local_image_rebuild_produces_labeled_image(
     run_cmd: Callable[..., object],
     test_artifact_dir: Path,
 ) -> None:
-    """update instance builds the image for Steam's build when it is missing, with correct labels.
+    """update instance builds the image for Steam's build when it is missing, reusing the files image.
 
     The update runs with a PATH holding only ark-cli (no bash, docker or podman),
     as in the scheduler, so the build must go through the engine API.
 
     Scenario:
-        An instance is created with the default local image. ark-server:latest is
+        An instance is created with the default local image. Leftover
+        ark-server-files images are removed. Twice, ark-server:latest is
         relabeled with an old build ID (1), so the CLI sees an update against the
-        real Steam API, and the real build's ark-server:<build-id>-<recipe-id> tag is removed,
-        so update instance has to build it (downloading ARK with SteamCMD). The
-        original image keeps its ark-server:<version> tag until the build
-        replaces it, so a failed build can restore ark-server:latest. Leftover
-        ark-server-files images are removed first, and the engine is polled for
-        them every 5 s while update instance runs.
+        real Steam API, its ark-server:<build-id>-<recipe-id> tag is removed, and
+        update instance has to build it. The first run sets ARK_BUILD_NO_CACHE,
+        so it downloads ARK with SteamCMD and builds the files image; the second
+        does not. The image keeps its ark-server:<version> tag until the build
+        replaces it, so a failed build can restore ark-server:latest. The engine
+        is polled every second for ark-steamcmd-build- containers while update
+        instance runs.
 
     Expected:
-        - update instance exits zero (the build succeeds).
-        - No ark-server-files image exists at any point of the run.
+        - Both update instance runs exit zero (the builds succeed).
+        - The first run leaves one ark-server-files:<build-id>-<files recipe> image
+          and no build cache record whose step text contains ark-files/.
+        - The second run starts no ark-steamcmd-build- container and leaves that
+          files image's ID unchanged.
         - The rebuilt ark-server:latest image has a non-empty
           io.ark.server.version label matching the xx.yy format.
         - The rebuilt ark-server:latest image has a non-empty
@@ -125,10 +176,6 @@ def test_local_image_rebuild_produces_labeled_image(
         cwd=repo_root,
     )
 
-    original_id = compose_client.image.inspect("ark-server:latest").id
-    real_build = image_label(compose_client, "ark-server:latest", "io.ark.server.build_id")
-    assert real_build.isdigit(), f"ark-server:latest needs a numeric build_id label, got {real_build!r}"
-    real_tag = f"ark-server:{real_build}-{image_label(compose_client, 'ark-server:latest', 'io.ark.recipe')}"
     # Share SteamCMD's install between runs, so only the first run downloads the whole server.
     shared_work = build_cache_dir(repo_root) / "steamcmd-work"
     shared_work.mkdir(exist_ok=True)
@@ -141,47 +188,38 @@ def test_local_image_rebuild_produces_labeled_image(
     (bare_bin / "ark-cli").symlink_to(cli_path)
     env = {
         **test_env,
-        "ARK_BUILD_NO_CACHE": "1",
         "PATH": str(bare_bin),
         "ARK_CONTAINER_RUNTIME": "docker",
         "DOCKER_HOST": test_env.get("DOCKER_HOST", "unix:///var/run/docker.sock"),
     }
     for leftover in compose_client.image.list("ark-server-files"):
         compose_client.image.remove(leftover.id, force=True)
-    seen_files_images: list[str] = []
-    done = threading.Event()
 
-    def poll_files_images() -> None:
-        while not done.wait(5):
-            seen_files_images.extend(
-                t for image in compose_client.image.list("ark-server-files") for t in image.repo_tags
-            )
+    ark_cli = bare_bin / "ark-cli"
+    no_cache_env = {**env, "ARK_BUILD_NO_CACHE": "1"}
+    _rebuild_outdated_latest(
+        compose_client, run_cmd, ark_cli, instance, no_cache_env, repo_root, test_artifact_dir / "relabel-1"
+    )
+    first_build = image_label(compose_client, "ark-server:latest", "io.ark.server.build_id")
+    files_tags = [t for image in compose_client.image.list("ark-server-files") for t in image.repo_tags]
+    assert len(files_tags) == 1 and files_tags[0].startswith(f"ark-server-files:{first_build}-"), (  # noqa: PT018
+        f"the full build must leave one files image for build {first_build}, saw {files_tags}"
+    )
+    files_id = compose_client.image.inspect(files_tags[0]).id
+    # The Python SDK cannot list build cache records with their step text.
+    disk = run_cmd(
+        ["docker", "system", "df", "-v", "--format", "json"], env=test_env, cwd=repo_root, capture_output=True
+    )
+    leftover_cache = [
+        r["Description"] for r in json.loads(disk.stdout)["BuildCache"] if "ark-files/" in r["Description"]
+    ]
+    assert not leftover_cache, f"the full build must remove the server files build cache, saw {leftover_cache}"
 
-    # The future keeps an engine error from the poll, so the test cannot pass unchecked.
-    pool = ThreadPoolExecutor(max_workers=1)
-    relabel_image(compose_client, "ark-server:latest", {"io.ark.server.build_id": "1"}, test_artifact_dir / "relabel")
-    relabeled_id = compose_client.image.inspect("ark-server:latest").id
-    poller = pool.submit(poll_files_images)
-    try:
-        # Untag only: the original image stays reachable through its ark-server:<version> tag.
-        # A killed earlier run may already have removed it.
-        if compose_client.image.exists(real_tag):
-            compose_client.image.remove(real_tag, force=False)
-        run_cmd(
-            [str(bare_bin / "ark-cli"), "update", "instance", "--instance", instance],
-            env=env,
-            cwd=repo_root,
-        )
-    finally:
-        done.set()
-        # A failed build must not leave the fake-labeled image as ark-server:latest.
-        if compose_client.image.inspect("ark-server:latest").id == relabeled_id:
-            compose_client.image.tag(original_id, "ark-server:latest")
-            compose_client.image.tag(original_id, real_tag)
-            compose_client.image.remove(relabeled_id, force=False)
-
-    poller.result()
-    assert not seen_files_images, f"the build must not make a files image, saw {seen_files_images}"
+    steamcmd_runs = _rebuild_outdated_latest(
+        compose_client, run_cmd, ark_cli, instance, env, repo_root, test_artifact_dir / "relabel-2"
+    )
+    assert not steamcmd_runs, f"reusing the files image must not run SteamCMD, saw {steamcmd_runs}"
+    assert compose_client.image.inspect(files_tags[0]).id == files_id, "the files image must be reused unchanged"
 
     version = image_label(
         compose_client,

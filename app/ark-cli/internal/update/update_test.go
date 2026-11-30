@@ -296,8 +296,8 @@ func TestRunUpdateRebuildsLocalImageOncePerUniqueImage(t *testing.T) {
 	if steamCalls != 2 {
 		t.Fatalf("expected one cached steam check call and one build lookup, got %d", steamCalls)
 	}
-	if rebuildCalls != 3 {
-		t.Fatalf("expected one rebuild (3 image builds: steamcmd, server, labels) for shared image, got %d", rebuildCalls)
+	if rebuildCalls != 4 {
+		t.Fatalf("expected one rebuild (4 image builds: steamcmd, files, stage 1, labels) for shared image, got %d", rebuildCalls)
 	}
 }
 

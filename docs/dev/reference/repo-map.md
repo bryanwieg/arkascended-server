@@ -159,10 +159,12 @@ Commands use `docker-compose.yaml` in the current directory; override with
 
 - `container/base.dockerfile` — base image (packages, GE-Proton, XAudio, `ark-user`),
   published to `ghcr.io/bryanwieg/ark-server-base:<hash>`
-- `container/dockerfile` — runtime image on the base: server files from `ark-files/`
-  in the build context, runtime scripts; runs server as `ark-user`
+- `container/dockerfile.files` — server files image on the base: Steam client and
+  server layers from `ark-files/` in the build context
+- `container/dockerfile` — runtime image on the files image: runtime scripts,
+  default INI; runs server as `ark-user`
 - `container/dockerfile.labels` — labeled variant; adds version/build-id tags
-- `container/files/` — downloads the server files (no image): `build.sh`, `download.sh`,
+- `container/files/` — downloads the server files for the files image: `build.sh`, `download.sh`,
   `steamcmd.dockerfile`, `scripts/installer/` (SteamCMD install
   in a throwaway container, layer split)
 - `container/embed.go` — Go module `arkcontainer` embedding the build recipe

@@ -16,7 +16,7 @@ import (
 // FS holds the image build recipe. all: keeps _-prefixed files such as
 // scripts/runtime/_logging.py, which go:embed drops by default.
 //
-//go:embed base.dockerfile dockerfile dockerfile.labels .dockerignore all:scripts files
+//go:embed base.dockerfile dockerfile dockerfile.files dockerfile.labels .dockerignore all:scripts files
 var FS embed.FS
 
 // Extract writes FS to dir, replacing dir's previous contents. Scripts (*.sh,
@@ -65,27 +65,46 @@ func BaseImageRef() string {
 // file (path and contents). Images are tagged with it, so an ark-cli whose scripts or
 // Dockerfiles changed builds a new image instead of reusing one for the same ARK build.
 func RecipeID() string {
+	return recipeHash(FS, ".")
+}
+
+// FilesRecipeID is RecipeID over only what decides the server files layers: the base
+// and files dockerfiles and the download recipe under files/. Runtime scripts are left
+// out, so changing them reuses the files image of an ARK build.
+func FilesRecipeID() string {
+	return filesRecipeID(FS)
+}
+
+func filesRecipeID(fsys fs.FS) string {
+	return recipeHash(fsys, "base.dockerfile", "dockerfile.files", "files")
+}
+
+// recipeHash returns the first 12 hex characters of sha256 over the path and contents
+// of every file under roots, in order.
+func recipeHash(fsys fs.FS, roots ...string) string {
 	h := sha256.New()
-	err := fs.WalkDir(FS, ".", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			if entry.Name() == "__pycache__" { // local bytecode; Extract skips it too
-				return fs.SkipDir
+	for _, root := range roots {
+		err := fs.WalkDir(fsys, root, func(name string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
 			}
+			if entry.IsDir() {
+				if entry.Name() == "__pycache__" { // local bytecode; Extract skips it too
+					return fs.SkipDir
+				}
+				return nil
+			}
+			data, err := fs.ReadFile(fsys, name)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(h, "%s\x00%d\x00", name, len(data))
+			h.Write(data)
 			return nil
-		}
-		data, err := FS.ReadFile(name)
+		})
 		if err != nil {
-			return err
+			panic(err) // embedded at build time; can't be missing or unreadable
 		}
-		fmt.Fprintf(h, "%s\x00%d\x00", name, len(data))
-		h.Write(data)
-		return nil
-	})
-	if err != nil {
-		panic(err) // embedded at build time; can't be unreadable
 	}
 	return hex.EncodeToString(h.Sum(nil))[:12]
 }

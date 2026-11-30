@@ -2,7 +2,7 @@
 
 The ARK image is built on the user's host and never published; only its ARK-free
 base is (see [base image](#base-image)). The recipe is the `container/` tree
-(`base.dockerfile`, `dockerfile`, `dockerfile.labels`, `.dockerignore`, `scripts/`,
+(`base.dockerfile`, `dockerfile.files`, `dockerfile`, `dockerfile.labels`, `.dockerignore`, `scripts/`,
 `files/`), embedded in `ark-cli` (`container/embed.go`, package `arkcontainer`) and
 extracted to `<compose dir>/.ark-manage/build/context` at build time. No repo clone
 needed.
@@ -13,7 +13,8 @@ Images involved:
 | --- | --- | --- |
 | Base `ghcr.io/bryanwieg/ark-server-base:<tag>` | `container/base.dockerfile` | packages, locale, `ark-user`, GE-Proton, staged XAudio redist. Same for every ARK build and host. |
 | Server files `ark-files/` in the build context (temporary, not an image) | `container/files/` | SteamCMD client files and the server split into `layers/0..4`. See [server files](#server-files). |
-| `ark-server:base` | `container/dockerfile` (`FROM ${BASE_IMAGE}`) | Steam client files to `~/.local/share/Steam` (`STEAM_COMPAT_CLIENT_INSTALL_PATH`), five server layers (layer 0: everything but paks; 1-4: the ~11 GB of pak files), XAudio copied into the server, scripts, default INI, version files. Runs as `ark-user`. |
+| Files `ark-server-files:<build-id>-<files recipe ID>` | `container/dockerfile.files` (`FROM ${BASE_IMAGE}`) | The base plus Steam client files to `~/.local/share/Steam` (`STEAM_COMPAT_CLIENT_INSTALL_PATH`), five server layers (layer 0: everything but paks; 1-4: the ~11 GB of pak files), XAudio copied into the server. Kept per ARK build. See [files image](#files-image). |
+| `ark-server:base` | `container/dockerfile` (`FROM ${FILES_IMAGE}`) | The files image plus scripts, default INI, version files. Runs as `ark-user`. |
 | `ark-server:<build-id>-<recipe-id>`, `:<version>`, `:latest` | `container/dockerfile.labels` | `ark-server:base` plus labels. |
 
 ## CLI-native build
@@ -38,8 +39,9 @@ Triggers:
 
 `BuildLocalImage` (`app/pkg/ark/update/build.go`) returns at once if
 `ark-server:<build-id>-<recipe-id>` exists. Otherwise it takes the `image-build`
-lock in `.ark-manage/locks` (rechecks the image inside it), then requires
-`ARK_BUILD_REQUIRED_FREE_GB` (default 70) GiB free in `.ark-manage`, minus the size of the SteamCMD cache already in `.ark-manage/build/work/cache`.
+lock in `.ark-manage/locks` (rechecks the image inside it). Unless the files image
+is reused (step 1), it then requires `ARK_BUILD_REQUIRED_FREE_GB` (default 70) GiB
+free in `.ark-manage`, minus the size of the SteamCMD cache already in `.ark-manage/build/work/cache`.
 
 Recipe ID (`arkcontainer.RecipeID()`): first 12 hex chars of a SHA-256 over every
 embedded file, path and contents (`__pycache__` skipped). *Why:* without it an
@@ -51,18 +53,22 @@ Steps:
 
 0. **Base image:** `arkcontainer.BaseImageRef()`; local copy, else pull, else build
    from `base.dockerfile` (see [base image](#base-image)).
-1. **Server files:** `downloadServerFiles` downloads the Steam build in a throwaway
-   SteamCMD container through the engine API, into `work/out`, which is then moved
-   into the build context as `ark-files/`.
-2. **Stage 1:** BuildKit build of `container/dockerfile` with `BASE_IMAGE` →
-   `ark-server:base`; it copies `ark-files/steam-client` and `ark-files/layers/N`
-   from the context. `ark-files/` is deleted right after, so stage 2 doesn't
-   upload it.
+1. **Files image:** if `ark-server-files:<build-id>-<files recipe ID>` exists
+   (and `ARK_BUILD_NO_CACHE` is unset), it is reused: nothing is downloaded and the
+   free-disk check is skipped. Otherwise `downloadServerFiles` downloads the Steam
+   build in a throwaway SteamCMD container through the engine API, into
+   `work/out`, which is moved into the build context as `ark-files/`; a build of
+   `container/dockerfile.files` with `BASE_IMAGE` copies `ark-files/steam-client`
+   and `ark-files/layers/N` onto the base and tags the files image. `ark-files/`
+   is deleted right after, so later builds don't upload it.
+2. **Stage 1:** BuildKit build of `container/dockerfile` with `FILES_IMAGE` →
+   `ark-server:base`; its context is the recipe only.
 3. **Read version:** the CLI creates (does not start) a container from
    `ark-server:base` and copies out `/home/ark-user/ARK_SERVER_VERSION` and
    `/home/ark-user/ARK_SERVER_BUILDID` (written by
    `scripts/installer/ark-image-labels.sh`). Fails if the build ID differs from
-   what Steam reported.
+   what Steam reported. A files image built in this run is removed then, so it
+   is never reused under that tag.
 4. **Stage 2:** build of `container/dockerfile.labels` with build args `BASE_IMAGE`,
    `ARK_SERVER_VERSION`, `ARK_BUILD_ID`, `ARK_RECIPE_ID`. Labels:
    `org.opencontainers.image.version`, `org.opencontainers.image.description`
@@ -72,11 +78,20 @@ Steps:
    - `ark-server:<version>` (e.g. `84.19`)
    - `ark-server:latest`
 5. **Cleanup:** `work/out` and `ark-files/` are removed, also when the build fails.
+   Every attempt past step 1, failed or not, ends with
+   `ContainerEngine.PruneBuildCache(ctx, "ark-files/")`: it removes the build-cache
+   records whose step text contains `ark-files/` (every server-file `COPY`, in
+   `dockerfile.files` and in older `ark-cli`'s stage-1 dockerfile) and the records
+   built on them, nothing else. *Why:* the files image holds the server files, so
+   BuildKit's ~12 GB copy of them is never reused; other projects' cache on the
+   daemon is left alone. A failed prune only logs a warning.
 
 Image cleanup after start/update (`RemoveOldImages`, `images.go`) keeps each
 instance's compose image and its `previous_image`; removes other `ark-server`
-tags, any `ark-server-files` tags older `ark-cli` versions left, base tags other than the current one, then
-dangling images and unused build cache. Never removes a tag of an image any
+tags, every `ark-server-files` tag except the current files recipe's for a kept
+image's ARK build (so the tags older `ark-cli` versions left, `:<build-id>` and
+`:latest`, go too), base tags other than the current one, then dangling images
+(`PruneDangling`, which removes dangling images only, not build cache). Never removes a tag of an image any
 container uses (`ImagesInUse`, any project, running or stopped).
 
 ### Base image
@@ -107,8 +122,8 @@ does it through the engine API, with no bash or container CLI on the host:
 3. runs `download.sh` in a container `ark-steamcmd-build-<hash of state dir>`
    (`RunContainer`; as the CLI's UID:GID on rootful engines), streaming its output
    to `update.Service.Output`;
-4. moves `work/out` into the context as `ark-files/` for the stage 1 build only.
-   No server files image is built, so the install isn't copied once more.
+4. moves `work/out` into the context as `ark-files/` for the files image build
+   only.
 
 `container/files/build.sh` does the same for CI and manual builds only
 (`.github/build-image.sh`); `ark-cli` never calls it, and `STEAMCMD_DOCKER_OPTS`
@@ -138,10 +153,24 @@ applies only there. Work folder `<compose dir>/.ark-manage/build/work`:
 - `work/out`: hardlinks into the cache (`cp -al`, no extra disk), split into
   `layers/0..4` by `ark-split-layers.sh`; deleted after each build.
 - `<context>/ark-files`: `work/out` moved here (a rename, same filesystem) for
-  stage 1, then deleted.
+  the files image build, then deleted.
 
-A new ARK build changes the files, so their `COPY` layers miss the cache; anything
-else reuses the cached layers.
+### Files image
+
+`ark-server-files:<build-id>-<files recipe ID>` (`update.LocalFilesImageRef`, in
+repository `update.FilesImageRepo`) is the base plus one ARK build's server files.
+Files recipe ID (`arkcontainer.FilesRecipeID()`): first 12 hex chars of a SHA-256
+over the embedded `base.dockerfile`, `dockerfile.files` and every file under
+`files/` (path and contents, as `RecipeID` hashes them). Runtime scripts and
+`dockerfile` are not in it, so a script change reuses the files image and rebuilds
+only stage 1 and 2; a new ARK build, a new base or a changed download recipe
+(e.g. `download.sh`, the layer split, the SteamCMD image) builds a new one.
+
+*Why:* BuildKit's cache of the server-file `COPY` layers is not a reliable store
+(it is evicted and pruned), and a cache miss meant copying ~12 GB again; a tagged
+image is kept until cleanup removes it. CI's `build-image.sh` tags it
+`<IMAGE_NAME>-files:<build-id>` without the files recipe ID, since CI builds it
+once and never reuses it.
 
 Why outside BuildKit: the download used to be a build stage with cache mounts,
 which BuildKit evicted (default limits), so updates fell back to full downloads.
@@ -184,10 +213,10 @@ on `main` it publishes only the base (see [ci.md](ci.md)).
 
 ### Build environment variables
 
-- `ARK_BUILD_NO_CACHE`: any non-empty value disables the cache for the stage-1
-  (`container/dockerfile`) build and runs SteamCMD (with `validate`) even when
-  `work/cache` already has the build. Used by integration tests to force a real build.
-  Not needed for ARK updates; changed server files miss the `COPY` cache anyway.
+- `ARK_BUILD_NO_CACHE`: any non-empty value rebuilds the files image even if it
+  exists, disables the cache for the files and stage-1 builds and runs SteamCMD
+  (with `validate`) even when `work/cache` already has the build. Used by integration tests to force a real build.
+  Not needed for ARK updates; a new ARK build gets a new files image anyway.
 - `ARK_BUILD_REQUIRED_FREE_GB` (default `70`): minimum free GiB in `.ark-manage`, minus the size of the SteamCMD cache already in `.ark-manage/build/work/cache`.
   Must be a positive integer. A rebuild with an existing SteamCMD install used
   56 GiB of disk on the engine's filesystem at its peak and took about 9 minutes;
@@ -196,7 +225,7 @@ on `main` it publishes only the base (see [ci.md](ci.md)).
 
 ## CI/manual build script
 
-`.github/build-image.sh` does the same build (base, SteamCMD download moved into the context as `ark-files/`, both stages) with
+`.github/build-image.sh` does the same build (base, SteamCMD download moved into the context as `ark-files/`, the files image, both stages) with
 `docker buildx build --load` or `podman build`. Used by CI and manual rebuilds; the
 CLI never calls it. It tags and labels like the CLI (`:<build-id>-<recipe-id>`,
 `:<version>`, `:latest`, `io.ark.recipe`), taking the recipe ID from
@@ -210,6 +239,7 @@ Knobs (all optional):
 | `CONTAINER_RUNTIME` | `docker` (or `podman`) |
 | `IMAGE_NAME` | `ark-server` |
 | `CONTEXT_PATH` | `container/` |
+| `FILES_DOCKERFILE_PATH` | `container/dockerfile.files` |
 | `DOCKERFILE_PATH` | `container/dockerfile` |
 | `LABELS_DOCKERFILE_PATH` | `container/dockerfile.labels` |
 | `BASE_TAG` | `<IMAGE_NAME>:base` |

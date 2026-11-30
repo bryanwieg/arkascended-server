@@ -149,7 +149,9 @@ def test_local_image_rebuild_produces_labeled_image(
     Expected:
         - Both update instance runs exit zero (the builds succeed).
         - The first run leaves one ark-server-files:<build-id>-<files recipe> image
-          and no build cache record whose step text contains ark-files/.
+          and no new build cache record whose step text contains ark-files/, nor a
+          new unused build-context record of 1 GiB or more; SteamCMD's app manifest
+          stays in the shared work folder's cache.
         - The second run starts no ark-steamcmd-build- container and leaves that
           files image's ID unchanged.
         - The rebuilt ark-server:latest image has a non-empty
@@ -195,6 +197,7 @@ def test_local_image_rebuild_produces_labeled_image(
     for leftover in compose_client.image.list("ark-server-files"):
         compose_client.image.remove(leftover.id, force=True)
 
+    cache_before = {r["ID"] for r in _build_cache(run_cmd, test_env, repo_root)}
     ark_cli = bare_bin / "ark-cli"
     no_cache_env = {**env, "ARK_BUILD_NO_CACHE": "1"}
     _rebuild_outdated_latest(
@@ -206,14 +209,22 @@ def test_local_image_rebuild_produces_labeled_image(
         f"the full build must leave one files image for build {first_build}, saw {files_tags}"
     )
     files_id = compose_client.image.inspect(files_tags[0]).id
-    # The Python SDK cannot list build cache records with their step text.
-    disk = run_cmd(
-        ["docker", "system", "df", "-v", "--format", "json"], env=test_env, cwd=repo_root, capture_output=True
-    )
     leftover_cache = [
-        r["Description"] for r in json.loads(disk.stdout)["BuildCache"] if "ark-files/" in r["Description"]
+        f"{r['Description']} ({r['Size']})"
+        for r in _build_cache(run_cmd, test_env, repo_root)
+        if r["ID"] not in cache_before
+        and (
+            "ark-files/" in r["Description"]
+            or (
+                (r["Description"].startswith("http url http://build-context-") or r["Description"] == "copy /context /")
+                and r["InUse"] == "false"
+                and _size_bytes(r["Size"]) >= 1 << 30
+            )
+        )
     ]
-    assert not leftover_cache, f"the full build must remove the server files build cache, saw {leftover_cache}"
+    assert not leftover_cache, f"the full build must remove ARK's build cache, saw {leftover_cache}"
+    manifest = shared_work / "cache" / "ark-server" / "steamapps" / "appmanifest_2430930.acf"
+    assert manifest.is_file(), f"the build cache prune must keep SteamCMD's cache, {manifest} is missing"
 
     steamcmd_runs = _rebuild_outdated_latest(
         compose_client, run_cmd, ark_cli, instance, env, repo_root, test_artifact_dir / "relabel-2"
@@ -246,3 +257,15 @@ def test_local_image_rebuild_produces_labeled_image(
         capture_output=True,
     )
     assert f"name: {instance}" in show_result.stdout
+
+
+def _build_cache(run_cmd: Callable[..., object], env: dict[str, str], repo_root: Path) -> list[dict[str, str]]:
+    # The Python SDK cannot list build cache records with their step text.
+    disk = run_cmd(["docker", "system", "df", "-v", "--format", "json"], env=env, cwd=repo_root, capture_output=True)
+    return json.loads(disk.stdout)["BuildCache"]
+
+
+def _size_bytes(size: str) -> float:
+    """Bytes of a docker df size such as 12.56GB (decimal units)."""
+    number = size.rstrip("kBMGTP")
+    return float(number) * {"B": 1, "kB": 1e3, "MB": 1e6, "GB": 1e9, "TB": 1e12, "PB": 1e15}[size[len(number) :]]

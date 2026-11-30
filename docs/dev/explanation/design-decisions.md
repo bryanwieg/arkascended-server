@@ -243,9 +243,16 @@ of the server-file `COPY` layers is evicted and pruned, so a script-only rebuild
 could copy ~12 GB again; a tagged image stays until image cleanup removes it. The
 files recipe ID covers only what decides those layers (the base and files
 dockerfiles and `files/`), so script changes reuse it. Since the image holds the
-files, BuildKit's copy is dead weight: each build removes the cache records whose
-step names `ark-files/`, and only those, because the daemon's other build cache
-may belong to other projects.
+files, BuildKit's copy is dead weight: each build, and the image cleanup, removes
+the cache records whose step names `ark-files/` and the records built on them,
+because the daemon's other build cache may belong to other projects. The ~12.5 GB
+context upload is dead weight too, but Docker keeps nothing that ties an upload
+to its build. So ARK's context records are chosen by time plus size: unused, at
+least 1 GiB, created in the hour before a local `ark-server-files` image's
+creation or, during a build, since that attempt started (a files build that fails
+after its upload creates no image to anchor it, and each retry would leave
+another copy). The cost: an unused context record of at least 1 GiB from another
+project inside that window may go too.
 
 `ark-cli` drives that container and every image build through the engine API
 (`RunContainer`, `CopyFromImage`, `BuildImage`), not by running

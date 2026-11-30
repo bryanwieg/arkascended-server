@@ -125,6 +125,18 @@ type BuildRequest struct {
 	UseBuildx  bool
 }
 
+// BuildCacheRecord is one build-cache record as the daemon lists it.
+// Description is the step text that produced it; Parents are the IDs of the
+// records it was built on.
+type BuildCacheRecord struct {
+	ID          string
+	Parents     []string
+	Description string
+	Size        int64
+	CreatedAt   time.Time
+	InUse       bool
+}
+
 // RunContainerRequest describes a container run to completion. Binds are
 // host:container[:ro]; User is uid:gid, or empty for the image's user; a nil
 // Output discards the container's combined stdout/stderr.

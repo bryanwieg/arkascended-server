@@ -39,8 +39,9 @@ Triggers:
 
 `BuildLocalImage` (`app/pkg/ark/update/build.go`) returns at once if
 `ark-server:<build-id>-<recipe-id>` exists. Otherwise it takes the `image-build`
-lock in `.ark-manage/locks` (rechecks the image inside it), then requires
-`ARK_BUILD_REQUIRED_FREE_GB` (default 70) GiB free in `.ark-manage`, minus the size of the SteamCMD cache already in `.ark-manage/build/work/cache`.
+lock in `.ark-manage/locks` (rechecks the image inside it). Unless the files image
+is reused (step 1), it then requires `ARK_BUILD_REQUIRED_FREE_GB` (default 70) GiB
+free in `.ark-manage`, minus the size of the SteamCMD cache already in `.ark-manage/build/work/cache`.
 
 Recipe ID (`arkcontainer.RecipeID()`): first 12 hex chars of a SHA-256 over every
 embedded file, path and contents (`__pycache__` skipped). *Why:* without it an

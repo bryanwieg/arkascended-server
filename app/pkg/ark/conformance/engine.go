@@ -333,6 +333,73 @@ func TestContainerEngine(t *testing.T, engine ark.ContainerEngine) {
 		}
 	})
 
+	t.Run("PruneBuildCache", func(t *testing.T) {
+		pullAlpine(t)
+		cli := sharedClient(t)
+		// A unique marker keeps both builds from reusing an earlier run's cache.
+		marker := fmt.Sprintf("conformance-%d", time.Now().UnixNano())
+		unrelatedDir := "unrelated-" + marker + "/"
+		build := func(tag string, files map[string]string) {
+			dir := t.TempDir()
+			for _, sub := range []string{"ark-files", strings.TrimSuffix(unrelatedDir, "/")} {
+				if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			writeFiles(t, dir, files)
+			if err := engine.BuildImage(ctx, ark.BuildRequest{Dockerfile: filepath.Join(dir, "Dockerfile"), Tag: tag, Context: dir}); err != nil {
+				t.Fatalf("BuildImage %s: %v", tag, err)
+			}
+			t.Cleanup(func() {
+				_, _ = cli.ImageRemove(context.Background(), tag, dockerclient.ImageRemoveOptions{Force: true})
+			})
+		}
+		build("ark-conformance-prune:ark", map[string]string{
+			"Dockerfile":      "FROM alpine:latest\nCOPY ark-files/ /srv/\nRUN echo " + marker + " > /srv/marker\n",
+			"ark-files/a.txt": marker,
+		})
+		build("ark-conformance-prune:unrelated", map[string]string{
+			"Dockerfile":           "FROM alpine:latest\nCOPY " + unrelatedDir + " /srv/\n",
+			unrelatedDir + "u.txt": marker,
+		})
+		// has reports whether a build-cache record's step text contains s.
+		has := func(s string) bool {
+			t.Helper()
+			usage, err := cli.DiskUsage(ctx, dockerclient.DiskUsageOptions{BuildCache: true, Verbose: true})
+			if err != nil {
+				t.Fatalf("DiskUsage: %v", err)
+			}
+			for _, r := range usage.BuildCache.Items {
+				if strings.Contains(r.Description, s) {
+					return true
+				}
+			}
+			return false
+		}
+		if !has("ark-files/") || !has("echo "+marker) || !has(unrelatedDir) {
+			// Podman's Docker-compatible API lists no BuildKit records: the call must simply succeed.
+			if _, err := engine.PruneBuildCache(ctx, "ark-files/"); err != nil {
+				t.Fatalf("PruneBuildCache: %v", err)
+			}
+			t.Skip("engine lists no build-cache records for the builds")
+		}
+		if _, err := engine.PruneBuildCache(ctx, "ark-files/"); err != nil {
+			t.Fatalf("PruneBuildCache: %v", err)
+		}
+		if has("ark-files/") {
+			t.Error("a record whose step text contains ark-files/ remains")
+		}
+		if has("echo " + marker) {
+			t.Error("the record built on the ark-files/ record remains")
+		}
+		if !has(unrelatedDir) {
+			t.Error("the unrelated build's record was removed")
+		}
+		if _, err := engine.PruneBuildCache(ctx, ""); err == nil {
+			t.Error("expected an error for an empty description filter")
+		}
+	})
+
 	t.Run("Rootless", func(t *testing.T) {
 		rootless, err := engine.Rootless(ctx)
 		if err != nil {

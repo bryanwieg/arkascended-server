@@ -15,7 +15,7 @@ import (
 // RemoveOldImages removes every local ARK server image except the ones keep refers
 // to, every server-files image except the current recipe's for a kept image's ARK
 // build, base image tags other
-// than the current recipe's, then dangling images and unused build cache. Only repositories of
+// than the current recipe's, then dangling images. Only repositories of
 // ARK images (labelled io.ark.server.build_id) are touched; other services' images
 // are left alone. No tag of an image a container uses (any project, running or
 // stopped) is removed. Returns the removed
@@ -84,7 +84,7 @@ func (s *Service) RemoveOldImages(ctx context.Context, keep []string) ([]string,
 		}
 	}
 	if err := s.engine.PruneDangling(ctx); err != nil {
-		errs = append(errs, fmt.Errorf("prune dangling images and build cache: %w", err))
+		errs = append(errs, fmt.Errorf("prune dangling images: %w", err))
 	}
 	return removed, errors.Join(errs...)
 }

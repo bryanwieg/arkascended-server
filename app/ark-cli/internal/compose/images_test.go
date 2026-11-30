@@ -49,7 +49,7 @@ func TestRemoveOldImagesReportsRemovalsAndOnlyWarnsOnFailure(t *testing.T) {
 	if !strings.Contains(stdout.String(), "Removed old image ark-server:100") {
 		t.Fatalf("expected the removal to be reported, got %q", stdout.String())
 	}
-	if !strings.Contains(stderr.String(), "could not remove some old images: prune dangling images and build cache: prune failed") {
+	if !strings.Contains(stderr.String(), "could not remove some old images: prune dangling images: prune failed") {
 		t.Fatalf("expected a warning for the failure, got %q", stderr.String())
 	}
 }

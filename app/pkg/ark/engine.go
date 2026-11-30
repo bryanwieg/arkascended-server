@@ -70,8 +70,15 @@ type ContainerEngine interface {
 	// any container on the host uses, running or stopped, in any compose project.
 	ImagesInUse(ctx context.Context) (map[string]bool, error)
 
-	// PruneDangling removes untagged images and build cache that nothing uses.
+	// PruneDangling removes untagged images. Build cache is left alone: it may
+	// belong to other projects on the same daemon.
 	PruneDangling(ctx context.Context) error
+
+	// PruneBuildCache removes every build-cache record whose step text contains
+	// descriptionContains and every record built on one, children first, and
+	// nothing else. Returns the bytes reclaimed; on error, what was already
+	// removed stays removed. An empty descriptionContains is an error.
+	PruneBuildCache(ctx context.Context, descriptionContains string) (int64, error)
 
 	// Engine operations
 

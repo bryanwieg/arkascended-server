@@ -40,7 +40,7 @@ in_group() {
 		;;
 	smoke)
 		case $path in
-		container/base.dockerfile | container/dockerfile | container/files/build.sh | container/files/download.sh | \
+		container/base.dockerfile | container/dockerfile | container/dockerfile.files | container/files/build.sh | container/files/download.sh | \
 			container/files/steamcmd.dockerfile | container/files/scripts/installer/* | \
 			container/scripts/installer/generate-default-ini.py | .github/build-image.sh | \
 			.github/workflows/image.yml | .github/changed.sh)

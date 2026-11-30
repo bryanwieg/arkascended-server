@@ -9,6 +9,7 @@ repo_root="$(cd -- "$script_dir/.." && pwd)"
 
 image_name="${IMAGE_NAME:-ark-server}"
 dockerfile_path="${DOCKERFILE_PATH:-$repo_root/container/dockerfile}"
+files_dockerfile_path="${FILES_DOCKERFILE_PATH:-$repo_root/container/dockerfile.files}"
 context_path="${CONTEXT_PATH:-$repo_root/container}"
 
 base_tag="${BASE_TAG:-${image_name}:base}"
@@ -61,7 +62,8 @@ fi
 # into the work dir, then move it into the context as ark-files for the stage 1
 # build only. WORK_DIR keeps the SteamCMD install so later builds download only
 # changed files; ARK_BUILD_DELETE_CACHE=1 drops it once the files are in the
-# context (CI, to save disk).
+# context (CI, to save disk). The files image is the base plus these files;
+# stage 1 builds on it with only the recipe in its context.
 work_dir="${ARK_BUILD_WORK_DIR:-$repo_root/.ark-tmp/build-work}"
 ark_files="$context_path/ark-files"
 steam_build_id="$(
@@ -82,11 +84,17 @@ if [[ "${ARK_BUILD_DELETE_CACHE:-}" == 1 ]]; then
   rm -rf "$work_dir"
 fi
 
-"${build_cmd[@]}" -f "$dockerfile_path" -t "$base_tag" \
+# No files recipe ID in the tag, unlike ark-cli's: CI builds it once and never reuses it.
+files_tag="${image_name}-files:${steam_build_id}"
+"${build_cmd[@]}" -f "$files_dockerfile_path" -t "$files_tag" \
   --build-arg BASE_IMAGE="$base_ref" \
   "$context_path"
-# So the labels build does not upload the server files with its context.
+# So the stage 1 and labels builds do not upload the server files with their context.
 rm -rf "$ark_files"
+
+"${build_cmd[@]}" -f "$dockerfile_path" -t "$base_tag" \
+  --build-arg FILES_IMAGE="$files_tag" \
+  "$context_path"
 
 ark_version="$(
   "$container_runtime" run --rm "$base_tag" cat /home/ark-user/ARK_SERVER_VERSION

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -407,6 +408,111 @@ func TestContainerEngine(t *testing.T, engine ark.ContainerEngine) {
 		}
 		if _, err := engine.PruneBuildCache(ctx, ""); err == nil {
 			t.Error("expected an error for an empty description filter")
+		}
+	})
+
+	t.Run("BuildCacheRecords_and_PruneBuildCacheRecord", func(t *testing.T) {
+		pullAlpine(t)
+		cli := sharedClient(t)
+		// A unique marker keeps the build from reusing an earlier run's cache.
+		marker := fmt.Sprintf("conformance-records-%d", time.Now().UnixNano())
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, marker), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeFiles(t, dir, map[string]string{
+			"Dockerfile":      "FROM alpine:latest\nCOPY " + marker + "/ /srv/\nRUN echo " + marker + " > /srv/marker\n",
+			marker + "/a.txt": marker,
+		})
+		tag := "ark-conformance-records:test"
+		start := time.Now()
+		if err := engine.BuildImage(ctx, ark.BuildRequest{Dockerfile: filepath.Join(dir, "Dockerfile"), Tag: tag, Context: dir}); err != nil {
+			t.Fatalf("BuildImage: %v", err)
+		}
+		t.Cleanup(func() {
+			_, _ = cli.ImageRemove(context.Background(), tag, dockerclient.ImageRemoveOptions{Force: true})
+		})
+		// find returns the listed record whose step text contains s.
+		find := func(s string) (ark.BuildCacheRecord, bool) {
+			t.Helper()
+			records, err := engine.BuildCacheRecords(ctx)
+			if err != nil {
+				t.Fatalf("BuildCacheRecords: %v", err)
+			}
+			for _, r := range records {
+				if strings.Contains(r.Description, s) {
+					return r, true
+				}
+			}
+			return ark.BuildCacheRecord{}, false
+		}
+		copyRec, okCopy := find("COPY " + marker + "/")
+		runRec, okRun := find("echo " + marker)
+		if !okCopy || !okRun {
+			// Podman's Docker-compatible API lists no BuildKit records.
+			t.Skip("engine lists no build-cache records for the build")
+		}
+		if copyRec.ID == "" || copyRec.Size <= 0 || copyRec.InUse {
+			t.Errorf("COPY record %+v: want an ID, a size above 0 and not in use", copyRec)
+		}
+		// The daemon's clock may differ slightly from ours.
+		if copyRec.CreatedAt.Before(start.Add(-5*time.Minute)) || copyRec.CreatedAt.After(time.Now().Add(5*time.Minute)) {
+			t.Errorf("COPY record CreatedAt %v is not near the build at %v", copyRec.CreatedAt, start)
+		}
+		if !slices.Contains(runRec.Parents, copyRec.ID) {
+			t.Fatalf("RUN record parents %v miss the COPY record %s", runRec.Parents, copyRec.ID)
+		}
+
+		// The COPY record still has a child: nothing is removed.
+		reclaimed, err := engine.PruneBuildCacheRecord(ctx, copyRec.ID)
+		if err != nil || reclaimed != 0 {
+			t.Fatalf("PruneBuildCacheRecord(parent) = %d, %v; want 0, nil", reclaimed, err)
+		}
+		if _, ok := find("COPY " + marker + "/"); !ok {
+			t.Fatal("the COPY record was removed while a child exists")
+		}
+
+		if _, err := engine.PruneBuildCacheRecord(ctx, runRec.ID); err != nil {
+			t.Fatalf("PruneBuildCacheRecord(child): %v", err)
+		}
+		if _, ok := find("echo " + marker); ok {
+			t.Fatal("the RUN record remains after its prune")
+		}
+		reclaimed, err = engine.PruneBuildCacheRecord(ctx, copyRec.ID)
+		if err != nil {
+			t.Fatalf("PruneBuildCacheRecord(parent, no children): %v", err)
+		}
+		if reclaimed <= 0 {
+			t.Errorf("reclaimed %d bytes for the COPY record, want above 0", reclaimed)
+		}
+		if _, ok := find("COPY " + marker + "/"); ok {
+			t.Fatal("the COPY record remains after its children were pruned")
+		}
+
+		if _, err := engine.PruneBuildCacheRecord(ctx, ""); err == nil {
+			t.Error("expected an error for an empty id")
+		}
+	})
+
+	t.Run("ImageCreated", func(t *testing.T) {
+		pullAlpine(t)
+		inspect, err := sharedClient(t).ImageInspect(ctx, "alpine:latest")
+		if err != nil {
+			t.Fatalf("ImageInspect: %v", err)
+		}
+		want, err := time.Parse(time.RFC3339Nano, inspect.Created)
+		if err != nil {
+			t.Fatalf("parse daemon creation time %q: %v", inspect.Created, err)
+		}
+		got, err := engine.ImageCreated(ctx, "alpine:latest")
+		if err != nil {
+			t.Fatalf("ImageCreated: %v", err)
+		}
+		if !got.Equal(want) {
+			t.Fatalf("ImageCreated = %v, daemon reports %v", got, want)
+		}
+		if _, err := engine.ImageCreated(ctx, "ark-conformance-nonexistent:none"); !errors.Is(err, ark.ErrNotFound) {
+			t.Fatalf("expected ErrNotFound for a missing image, got: %v", err)
 		}
 	})
 

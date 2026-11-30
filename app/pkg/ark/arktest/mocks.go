@@ -16,25 +16,28 @@ import (
 // MockEngine implements ark.ContainerEngine for testing. Each method delegates
 // to a configurable function field. Unconfigured methods return zero values.
 type MockEngine struct {
-	InspectStateFn      func(ctx context.Context, container string) (ark.ContainerState, error)
-	RemoveContainerFn   func(ctx context.Context, container string) error
-	ContainerLogsFn     func(ctx context.Context, container string, opts ark.LogOptions) (io.ReadCloser, error)
-	ImageExistsFn       func(ctx context.Context, image string) (bool, error)
-	ImageLabelsFn       func(ctx context.Context, image string) (map[string]string, error)
-	PullImageFn         func(ctx context.Context, ref string) error
-	BuildImageFn        func(ctx context.Context, req ark.BuildRequest) error
-	ReadFileFromImageFn func(ctx context.Context, image, path string) (string, error)
-	ImageTagsFn         func(ctx context.Context, repo string) (map[string]string, error)
-	RemoveImageFn       func(ctx context.Context, ref string) error
-	ImagesInUseFn       func(ctx context.Context) (map[string]bool, error)
-	PruneDanglingFn     func(ctx context.Context) error
-	PruneBuildCacheFn   func(ctx context.Context, descriptionContains string) (int64, error)
-	RootlessFn          func(ctx context.Context) (bool, error)
-	VolumeMountpointFn  func(ctx context.Context, volume string) (string, bool)
-	RemoveVolumeFn      func(ctx context.Context, volume string) error
-	CopyFromContainerFn func(ctx context.Context, container, srcPath, dstPath string) error
-	RunContainerFn      func(ctx context.Context, req ark.RunContainerRequest) (int, error)
-	CopyFromImageFn     func(ctx context.Context, image, srcPath, dstPath string) error
+	InspectStateFn          func(ctx context.Context, container string) (ark.ContainerState, error)
+	RemoveContainerFn       func(ctx context.Context, container string) error
+	ContainerLogsFn         func(ctx context.Context, container string, opts ark.LogOptions) (io.ReadCloser, error)
+	ImageExistsFn           func(ctx context.Context, image string) (bool, error)
+	ImageLabelsFn           func(ctx context.Context, image string) (map[string]string, error)
+	PullImageFn             func(ctx context.Context, ref string) error
+	BuildImageFn            func(ctx context.Context, req ark.BuildRequest) error
+	ReadFileFromImageFn     func(ctx context.Context, image, path string) (string, error)
+	ImageTagsFn             func(ctx context.Context, repo string) (map[string]string, error)
+	RemoveImageFn           func(ctx context.Context, ref string) error
+	ImagesInUseFn           func(ctx context.Context) (map[string]bool, error)
+	PruneDanglingFn         func(ctx context.Context) error
+	PruneBuildCacheFn       func(ctx context.Context, descriptionContains string) (int64, error)
+	BuildCacheRecordsFn     func(ctx context.Context) ([]ark.BuildCacheRecord, error)
+	PruneBuildCacheRecordFn func(ctx context.Context, id string) (int64, error)
+	ImageCreatedFn          func(ctx context.Context, image string) (time.Time, error)
+	RootlessFn              func(ctx context.Context) (bool, error)
+	VolumeMountpointFn      func(ctx context.Context, volume string) (string, bool)
+	RemoveVolumeFn          func(ctx context.Context, volume string) error
+	CopyFromContainerFn     func(ctx context.Context, container, srcPath, dstPath string) error
+	RunContainerFn          func(ctx context.Context, req ark.RunContainerRequest) (int, error)
+	CopyFromImageFn         func(ctx context.Context, image, srcPath, dstPath string) error
 }
 
 func (m *MockEngine) InspectState(ctx context.Context, container string) (ark.ContainerState, error) {
@@ -127,6 +130,27 @@ func (m *MockEngine) PruneBuildCache(ctx context.Context, descriptionContains st
 		return m.PruneBuildCacheFn(ctx, descriptionContains)
 	}
 	return 0, nil
+}
+
+func (m *MockEngine) BuildCacheRecords(ctx context.Context) ([]ark.BuildCacheRecord, error) {
+	if m.BuildCacheRecordsFn != nil {
+		return m.BuildCacheRecordsFn(ctx)
+	}
+	return nil, nil
+}
+
+func (m *MockEngine) PruneBuildCacheRecord(ctx context.Context, id string) (int64, error) {
+	if m.PruneBuildCacheRecordFn != nil {
+		return m.PruneBuildCacheRecordFn(ctx, id)
+	}
+	return 0, nil
+}
+
+func (m *MockEngine) ImageCreated(ctx context.Context, image string) (time.Time, error) {
+	if m.ImageCreatedFn != nil {
+		return m.ImageCreatedFn(ctx, image)
+	}
+	return time.Time{}, nil
 }
 
 func (m *MockEngine) Rootless(ctx context.Context) (bool, error) {

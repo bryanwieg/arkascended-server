@@ -3,6 +3,7 @@ package ark
 import (
 	"context"
 	"io"
+	"time"
 )
 
 // ContainerEngine abstracts container runtime operations (Docker Engine,
@@ -79,6 +80,19 @@ type ContainerEngine interface {
 	// nothing else. Returns the bytes reclaimed; on error, what was already
 	// removed stays removed. An empty descriptionContains is an error.
 	PruneBuildCache(ctx context.Context, descriptionContains string) (int64, error)
+
+	// BuildCacheRecords lists every build-cache record; nil when there are none.
+	BuildCacheRecords(ctx context.Context) ([]BuildCacheRecord, error)
+
+	// PruneBuildCacheRecord removes the one build-cache record with the given
+	// ID and returns the bytes reclaimed. The daemon keeps a record while one
+	// built on it exists: then nothing is removed and the result is 0. An
+	// empty id is an error.
+	PruneBuildCacheRecord(ctx context.Context, id string) (int64, error)
+
+	// ImageCreated returns the image's creation time.
+	// Returns ErrNotFound if the image does not exist.
+	ImageCreated(ctx context.Context, image string) (time.Time, error)
 
 	// Engine operations
 

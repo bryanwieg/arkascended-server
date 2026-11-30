@@ -172,8 +172,9 @@ func TestRemoveOldImagesLeavesNonArkAndPinnedRepositoriesAlone(t *testing.T) {
 	}
 	removed, err := testService(f.engine()).RemoveOldImages(context.Background(),
 		[]string{"nginx:1.25", "ark-pinned:2@sha256:0123"})
-	if err != nil || len(removed) != 0 || len(f.listed) != 0 {
-		t.Fatalf("expected nothing listed or removed, got removed %v listed %v err %v", removed, f.listed, err)
+	// Only the build-cache prune looks up the files repository, for its anchors.
+	if err != nil || len(removed) != 0 || !slices.Equal(f.listed, []string{filesRepo}) {
+		t.Fatalf("expected only %s listed and nothing removed, got removed %v listed %v err %v", filesRepo, removed, f.listed, err)
 	}
 }
 

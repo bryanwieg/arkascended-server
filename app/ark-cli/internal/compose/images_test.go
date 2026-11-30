@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/compose-spec/compose-go/v2/types"
 
@@ -51,6 +52,63 @@ func TestRemoveOldImagesReportsRemovalsAndOnlyWarnsOnFailure(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "could not remove some old images: prune dangling images: prune failed") {
 		t.Fatalf("expected a warning for the failure, got %q", stderr.String())
+	}
+}
+
+// TestRemoveOldImagesPrunesArkBuildContextLeftovers: the cleanup after update and start
+// prunes ARK's leftover build-context upload and the record built on it, child first;
+// a failed prune is only a warning.
+func TestRemoveOldImagesPrunesArkBuildContextLeftovers(t *testing.T) {
+	filesImage := update.LocalFilesImageRef("200")
+	created := time.Now().Add(-time.Hour)
+	records := []ark.BuildCacheRecord{
+		{ID: "leftover", Description: "http url http://build-context-abc", Size: 12 << 30, CreatedAt: created.Add(-3 * time.Minute)},
+		{ID: "child", Description: "[2/3] RUN chmod", Size: 5, CreatedAt: created, Parents: []string{"leftover"}},
+		{ID: "other", Description: "[1/2] RUN true", Size: 7, CreatedAt: created},
+	}
+	run := func(pruneErr error) (pruned []string, stderr string) {
+		var errOut strings.Builder
+		origWarn := core.Warnf
+		core.Warnf = func(f string, a ...any) { fmt.Fprintf(&errOut, f, a...) }
+		defer func() { core.Warnf = origWarn }()
+		withPatchedAppDeps(t, func(d *core.AppDeps) {
+			d.ComposeService = &arktest.MockCompose{
+				LoadProjectFn: func(context.Context, string) (*ark.ComposeProject, error) {
+					return fakeProject(types.Services{"asa1": {Name: "asa1", Image: "nginx:1.25"}}), nil
+				},
+			}
+			d.Engine = &arktest.MockEngine{
+				ImageTagsFn: func(_ context.Context, repo string) (map[string]string, error) {
+					if repo == update.FilesImageRepo {
+						return map[string]string{filesImage: "files-id"}, nil
+					}
+					return map[string]string{}, nil
+				},
+				ImageCreatedFn: func(_ context.Context, ref string) (time.Time, error) {
+					if ref != filesImage {
+						return time.Time{}, ark.ErrNotFound
+					}
+					return created, nil
+				},
+				BuildCacheRecordsFn: func(context.Context) ([]ark.BuildCacheRecord, error) { return records, nil },
+				PruneBuildCacheRecordFn: func(_ context.Context, id string) (int64, error) {
+					pruned = append(pruned, id)
+					return 0, pruneErr
+				},
+			}
+			d.UpdateService = update.New(d.Engine, d.ComposeService, nil, d.Logger)
+		}, func() {
+			RemoveOldImages(core.CurrentAppDeps(), t.TempDir()+"/docker-compose.yaml")
+		})
+		return pruned, errOut.String()
+	}
+
+	if pruned, stderr := run(nil); strings.Join(pruned, ",") != "child,leftover" || stderr != "" {
+		t.Fatalf("pruned %v, stderr %q; want child then leftover and no warning", pruned, stderr)
+	}
+	if _, stderr := run(errors.New("daemon gone")); !strings.Contains(stderr, "Warning: could not remove some old images") ||
+		!strings.Contains(stderr, "daemon gone") {
+		t.Fatalf("stderr %q, want the old images warning", stderr)
 	}
 }
 

@@ -15,7 +15,7 @@ import (
 
 // RemoveOldImages removes every local ARK server image except the ones keep refers
 // to, every server-files image except the current recipe's for a kept image's ARK
-// build, base image tags other
+// build, ARK's build cache (pruneArkBuildCache), base image tags other
 // than the current recipe's, then dangling images. Only repositories of
 // ARK images (labelled io.ark.server.build_id) are touched; other services' images
 // are left alone. No tag of an image a container uses (any project, running or
@@ -43,20 +43,24 @@ func (s *Service) RemoveOldImages(ctx context.Context, keep []string) ([]string,
 		}
 	}
 	repos = slices.DeleteFunc(repos, func(r string) bool { return pinned[r] })
+	var errs []error
+	// First: the files images' creation times anchor their builds' context uploads.
+	if _, err := s.pruneArkBuildCache(ctx, time.Time{}); err != nil {
+		errs = append(errs, fmt.Errorf("prune ARK build cache: %w", err))
+	}
 	if len(repos) == 0 {
-		return nil, nil
+		return nil, errors.Join(errs...)
 	}
 	// RemoveImage only refuses an in-use image's last tag, so check use here: otherwise
 	// an image only another compose project's stopped container uses loses its other tags.
 	inUse, err := s.engine.ImagesInUse(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list images containers use: %w", err)
+		return nil, errors.Join(append(errs, fmt.Errorf("list images containers use: %w", err))...)
 	}
 	repos = append(repos, FilesImageRepo, arkcontainer.BaseImageRepo)
 	keepRefs[arkcontainer.BaseImageRef()] = true // older base tags only untag: kept images still use their layers
 
 	var removed []string
-	var errs []error
 	for _, repo := range repos {
 		tags, err := s.engine.ImageTags(ctx, repo)
 		if err != nil {

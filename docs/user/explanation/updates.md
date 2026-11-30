@@ -95,9 +95,11 @@ After `update instance`, and after every `start instance` or `restart instance`,
 the CLI keeps each instance's current image and its previous image (the
 rollback image), plus the `ark-server-files` image of each kept image's ARK
 build, which the next build for that ARK build starts from. Older `ark-server`
-and `ark-server-files` images are removed. After each build, the build cache of
-the server-file copy steps is removed; other build cache on the host is left
-alone.
+and `ark-server-files` images are removed. After each build, and in this cleanup
+after start and update, ark-cli removes its own build cache: the copies of the
+server files and of the build upload (the build context). Other build cache on
+the host is left alone, except that a large unused upload of another project's
+build, made within the hour before an ARK build, may go too.
 
 - An image a container still uses, running or stopped, keeps all its tags. This
   includes containers of other compose projects on the same host, whose images

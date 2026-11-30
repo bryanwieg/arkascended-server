@@ -30,7 +30,9 @@ container, image or volume) and `ErrConflict` (in use).
 | `RemoveImage` | Remove one tag, no force. Removing the last tag of an image a container uses returns `ErrConflict`; `ErrNotFound` if the reference is missing |
 | `ImagesInUse` | IDs of images any container uses (running or stopped, any project) |
 | `PruneDangling` | Remove untagged images; leaves build cache alone (it may belong to other projects on the daemon) |
-| `PruneBuildCache` | Remove the build-cache records whose step text contains a given string, and the records built on them; returns bytes reclaimed. An empty string is an error |
+| `BuildCacheRecords` | Every build-cache record; nil when there are none |
+| `PruneBuildCacheRecord` | Remove the one build-cache record with the given ID; returns bytes reclaimed. The daemon keeps a record while one built on it exists: then nothing is removed and the result is 0. An empty ID is an error |
+| `ImageCreated` | An image's creation time. `ErrNotFound` if the image is missing |
 | `Rootless` | Whether the engine runs rootless (`/info` SecurityOptions) |
 | `VolumeMountpoint` | Host path of a named volume; `("", false)` if missing |
 | `RemoveVolume` | Remove a named volume. `ErrNotFound` if missing, `ErrConflict` if in use |

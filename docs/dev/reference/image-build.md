@@ -78,15 +78,30 @@ Steps:
    - `ark-server:<version>` (e.g. `84.19`)
    - `ark-server:latest`
 5. **Cleanup:** `work/out` and `ark-files/` are removed, also when the build fails.
-   Every attempt past step 1, failed or not, ends with
-   `ContainerEngine.PruneBuildCache(ctx, "ark-files/")`: it removes the build-cache
-   records whose step text contains `ark-files/` (every server-file `COPY`, in
-   `dockerfile.files` and in older `ark-cli`'s stage-1 dockerfile) and the records
-   built on them, nothing else. *Why:* the files image holds the server files, so
-   BuildKit's ~12 GB copy of them is never reused; other projects' cache on the
-   daemon is left alone. A failed prune only logs a warning.
+   Every attempt past step 1, failed or not, ends by pruning ARK's build-cache
+   records (`pruneArkBuildCache`, `images.go`; registered before the files build
+   starts). ARK's records are:
+   - every record whose step text contains `ark-files/` (every server-file `COPY`,
+     in `dockerfile.files` and in older `ark-cli`'s stage-1 dockerfile);
+   - every unused build-context record (step text starting with
+     `http url http://build-context-` or equal to `copy /context /`) of at least
+     1 GiB created in the hour before a local `ark-server-files` image's creation
+     time (`ImageCreated`) or, during a build, since that attempt started;
+   - every record built on one of those.
 
-Image cleanup after start/update (`RemoveOldImages`, `images.go`) keeps each
+   The records come from `ContainerEngine.BuildCacheRecords` and are removed one
+   by one with `PruneBuildCacheRecord`, children first (the daemon keeps a record
+   while one built on it exists). *Why:* the files image holds the server files,
+   so BuildKit's ~12 GB copy of them and the ~12.5 GB context upload are never
+   reused; a files build that fails after its upload leaves no files image to
+   anchor the window, so the attempt's start anchors it too. Other projects' cache
+   on the daemon is left alone, except a large unused context upload inside the
+   window (see [design decisions](../explanation/design-decisions.md)). A failed
+   prune only logs a warning.
+
+Image cleanup after start/update (`RemoveOldImages`, `images.go`) first prunes
+ARK's build-cache records as above (anchored on the local files images only),
+before any early return, and reports a failure as an error. It then keeps each
 instance's compose image and its `previous_image`; removes other `ark-server`
 tags, every `ark-server-files` tag except the current files recipe's for a kept
 image's ARK build (so the tags older `ark-cli` versions left, `:<build-id>` and

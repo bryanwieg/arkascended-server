@@ -481,7 +481,7 @@ func (e *SDKEngine) PruneBuildCache(ctx context.Context, descriptionContains str
 		if err != nil {
 			return reclaimed, fmt.Errorf("prune build cache record %s: %w", id, err)
 		}
-		reclaimed += int64(res.Report.SpaceReclaimed)
+		reclaimed += int64(res.Report.SpaceReclaimed) //nolint:gosec // G115: bytes the daemon freed, far below 2^63
 	}
 	return reclaimed, nil
 }

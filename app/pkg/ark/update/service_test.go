@@ -171,8 +171,9 @@ type buildRig struct {
 	free      int64
 	steam     error
 	// prunes[i]: the description filter of a PruneBuildCache call and the builds run before it.
-	prunes   []string
-	pruneErr error
+	prunes    []string
+	reclaimed int64
+	pruneErr  error
 }
 
 func (r *buildRig) service() *Service {
@@ -216,7 +217,7 @@ func (r *buildRig) service() *Service {
 		},
 		PruneBuildCacheFn: func(_ context.Context, descriptionContains string) (int64, error) {
 			r.prunes = append(r.prunes, fmt.Sprintf("%s after %d builds", descriptionContains, len(r.builds)))
-			return 4096, r.pruneErr
+			return r.reclaimed, r.pruneErr
 		},
 	})
 	s.FetchText = func(string) (string, error) { return steamBuild200, r.steam }
@@ -407,39 +408,52 @@ func TestBuildLocalImageBuildsTheFilesImage(t *testing.T) {
 	})
 }
 
-// TestBuildLocalImagePrunesArkBuildCache: a build that built the files image ends by
-// pruning ARK's server-file build cache; a reuse build prunes nothing; a failed prune is a warning.
+// TestBuildLocalImagePrunesArkBuildCache: every build attempt past the files image, built,
+// reused or failed later, ends by pruning ARK's server-file build cache once; a failed prune is a warning.
 func TestBuildLocalImagePrunesArkBuildCache(t *testing.T) {
+	built := BuildResult{Image: LocalImageRef("200"), BuildID: "200", Version: "98.6", Built: true}
 	for _, tc := range []struct {
 		name       string
 		reuse      bool
+		failTag    string
+		reclaimed  int64
 		pruneErr   error
+		wantResult BuildResult
+		wantErr    string
 		wantPrunes string
 		wantLog    string
 	}{
-		{name: "full build", wantPrunes: "[ark-files/ after 4 builds]", wantLog: "level=INFO msg=\"removed the server files build cache\" reclaimed_bytes=4096"},
-		{name: "reuse build", reuse: true, wantPrunes: "[]"},
-		{name: "prune fails", pruneErr: errors.New("daemon gone"), wantPrunes: "[ark-files/ after 4 builds]", wantLog: "level=WARN msg=\"could not remove the server files build cache\" error=\"daemon gone\""},
+		{name: "full build", reclaimed: 4096, wantResult: built, wantPrunes: "[ark-files/ after 4 builds]",
+			wantLog: "level=INFO msg=\"removed the server files build cache\" reclaimed_bytes=4096"},
+		{name: "reuse build", reuse: true, wantResult: built, wantPrunes: "[ark-files/ after 2 builds]"},
+		{name: "stage 1 fails after the files build", failTag: "ark-server:base", reclaimed: 4096,
+			wantErr: "base image build failed: build failed", wantPrunes: "[ark-files/ after 3 builds]",
+			wantLog: "level=INFO msg=\"removed the server files build cache\" reclaimed_bytes=4096"},
+		{name: "prune fails", pruneErr: errors.New("daemon gone"), wantResult: built, wantPrunes: "[ark-files/ after 4 builds]",
+			wantLog: "level=WARN msg=\"could not remove the server files build cache\" error=\"daemon gone\""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newBuildRig()
 			r.exists[LocalFilesImageRef("200")] = tc.reuse
-			r.pruneErr = tc.pruneErr
+			r.failTag, r.reclaimed, r.pruneErr = tc.failTag, tc.reclaimed, tc.pruneErr
 			s := r.service()
 			var logs bytes.Buffer
 			s.logger = slog.New(slog.NewTextHandler(&logs, nil))
 			result, err := s.BuildLocalImage(context.Background(), t.TempDir())
-			if err != nil {
-				t.Fatal(err)
+			if gotErr := fmt.Sprint(err); (tc.wantErr == "" && err != nil) || !strings.Contains(gotErr, tc.wantErr) {
+				t.Fatalf("error %v, want %q", err, tc.wantErr)
 			}
-			if result != (BuildResult{Image: LocalImageRef("200"), BuildID: "200", Version: "98.6", Built: true}) {
-				t.Fatalf("result %+v", result)
+			if result != tc.wantResult {
+				t.Fatalf("result %+v, want %+v", result, tc.wantResult)
 			}
 			if got := fmt.Sprint(r.prunes); got != tc.wantPrunes {
 				t.Fatalf("prunes %s, want %s", got, tc.wantPrunes)
 			}
 			if tc.wantLog != "" && !strings.Contains(logs.String(), tc.wantLog) {
 				t.Fatalf("logs %q, want %q", logs.String(), tc.wantLog)
+			}
+			if tc.wantLog == "" && strings.Contains(logs.String(), "server files build cache") {
+				t.Fatalf("logs %q, want no build cache message", logs.String())
 			}
 		})
 	}

@@ -115,6 +115,17 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 	} else if err := s.buildFilesImage(ctx, stateDir, contextDir, buildID, filesImage, noCache); err != nil {
 		return BuildResult{}, err
 	}
+	// The files image holds the server files; BuildKit's copy of them is never reused,
+	// so every attempt from here on, failed or not, ends by removing it.
+	defer func() {
+		reclaimed, err := s.engine.PruneBuildCache(ctx, "ark-files/")
+		switch {
+		case err != nil:
+			s.logger.Warn("could not remove the server files build cache", "error", err)
+		case reclaimed > 0:
+			s.logger.Info("removed the server files build cache", "reclaimed_bytes", reclaimed)
+		}
+	}()
 
 	baseTag := DefaultLocalImageName + ":" + LocalBaseTagSuffix
 	s.logger.Info("building base image", "tag", baseTag)
@@ -159,14 +170,6 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 		Context: contextDir,
 	}); err != nil {
 		return BuildResult{}, fmt.Errorf("Error: labeled image build failed: %w", err)
-	}
-	if !reuse {
-		// The files image holds the server files; BuildKit's copy of them is never reused.
-		if reclaimed, err := s.engine.PruneBuildCache(ctx, "ark-files/"); err != nil {
-			s.logger.Warn("could not remove the server files build cache", "error", err)
-		} else {
-			s.logger.Info("removed the server files build cache", "reclaimed_bytes", reclaimed)
-		}
 	}
 	s.logger.Info("build complete", "tag", image)
 	return BuildResult{Image: image, BuildID: buildID, Version: version, Built: true}, nil

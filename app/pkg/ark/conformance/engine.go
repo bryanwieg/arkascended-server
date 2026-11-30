@@ -383,6 +383,16 @@ func TestContainerEngine(t *testing.T, engine ark.ContainerEngine) {
 			}
 			t.Skip("engine lists no build-cache records for the builds")
 		}
+		// PruneDangling must leave build cache alone, so both records survive it.
+		if err := engine.PruneDangling(ctx); err != nil {
+			t.Fatalf("PruneDangling: %v", err)
+		}
+		if !has("ark-files/") {
+			t.Error("PruneDangling removed the record whose step text contains ark-files/")
+		}
+		if !has(unrelatedDir) {
+			t.Error("PruneDangling removed the unrelated build's record")
+		}
 		if _, err := engine.PruneBuildCache(ctx, "ark-files/"); err != nil {
 			t.Fatalf("PruneBuildCache: %v", err)
 		}

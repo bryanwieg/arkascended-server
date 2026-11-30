@@ -32,7 +32,7 @@ count. Each group includes its own workflow file and `changed.sh`.
 | `python` | `*.py`, `ruff.toml` |
 | `go` | `app/**`, `container/**` (embedded in `ark-cli`), `go.work*`, `.golangci.yml` |
 | `unit` | `container/**`, `app/ark-cli/**`, `app/pkg/**`, container and CLI tests, the lite image, the CI scripts and their tests, `release.yml` |
-| `smoke` | what the image build and a start/stop use: `container/base.dockerfile`, `container/dockerfile`, the build and install files, the start/stop runtime scripts and their slow tests, the test framework, `run-tests.py`, `requirements-dev.txt`, `.github/build-image.sh`. A smoke path is always a unit path too |
+| `smoke` | what the image build and a start/stop use: `container/base.dockerfile`, `container/dockerfile.files`, `container/dockerfile`, the build and install files, the start/stop runtime scripts and their slow tests, the test framework, `run-tests.py`, `requirements-dev.txt`, `.github/build-image.sh`. A smoke path is always a unit path too |
 
 **Pass markers:** a job that passes saves an Actions cache entry
 `passed-<job>-<group hash>` (one prefix per job). The `changes` job of each
@@ -132,7 +132,8 @@ warning that a new ARK build breaks the image before hosts update to it.
    store keeps each layer compressed and unpacked, and the image then doesn't fit
    the disk.
 2. `.github/build-image.sh` downloads ARK with SteamCMD (`container/files/build.sh`)
-   and builds `ark-server:latest`. `STEAMCMD_DOCKER_OPTS=--security-opt
+   and builds the files image (`container/dockerfile.files`), then
+   `ark-server:latest` on it. `STEAMCMD_DOCKER_OPTS=--security-opt
    seccomp=unconfined` (Docker's default seccomp profile blocks SteamCMD on
    hosted runners). `ARK_BUILD_DELETE_CACHE=1` drops the SteamCMD install once
    the server files are in the build context, to leave room for the runtime image.

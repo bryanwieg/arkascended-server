@@ -33,8 +33,12 @@ depots = Path(os.environ["HOME"]) / ".local/share/Steam/depotcache"
 seen = sorted(p.name for p in depots.iterdir()) if depots.is_dir() else []
 install_dir = Path(sys.argv[sys.argv.index("+force_install_dir") + 1])
 manifest = (install_dir / "steamapps/appmanifest_2430930.acf").is_file()
+client = depots.parent / "steamcmd/steamcmd.sh"
+had_client = client.is_file()
+client.parent.mkdir(parents=True, exist_ok=True)
+client.write_text("client")  # the wrapper's self-update lands here
 with open(os.environ["FAKE_STEAMCMD_CALLS"], "a") as calls:
-    calls.write(json.dumps({"args": sys.argv[1:], "depots": seen, "manifest": manifest}) + "\n")
+    calls.write(json.dumps({"args": sys.argv[1:], "depots": seen, "manifest": manifest, "client": had_client}) + "\n")
 if run.get("depot"):
     depots.mkdir(parents=True, exist_ok=True)
     (depots / run["depot"]).write_text("manifest")
@@ -282,3 +286,15 @@ def test_download_runs_steamcmd_for_a_cache_without_client_files(tmp_path: Path)
     result, calls = run_download(tmp_path, [{"build_id": "100"}], ARK_STEAM_BUILD_ID="100")
     assert result.returncode == 0, result.stderr
     assert len(calls) == 1
+
+
+def test_download_starts_steamcmd_from_the_cached_client(tmp_path: Path) -> None:
+    result, calls = run_download(tmp_path, [{"build_id": "100"}], ARK_STEAM_BUILD_ID="100")
+    assert result.returncode == 0, result.stderr
+    assert calls[0]["client"] is False
+    assert (tmp_path / "work/cache/steam-client/steamcmd/steamcmd.sh").is_file()
+    # A new container (empty SteamCMD home) for a new build still starts from the cached client.
+    shutil.rmtree(tmp_path / "home")
+    result, calls = run_download(tmp_path, [{"build_id": "200"}], ARK_STEAM_BUILD_ID="200")
+    assert result.returncode == 0, result.stderr
+    assert calls[0]["client"] is True

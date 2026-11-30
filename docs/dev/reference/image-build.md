@@ -122,7 +122,9 @@ applies only there. Work folder `<compose dir>/.ark-manage/build/work`:
   file and downloads nothing. `ARK_BUILD_NO_CACHE` forces the SteamCMD run.
 - `work/cache/steam-client`: SteamCMD's client files from the last download,
   which the image ships (Proton needs them). A skipped run has no SteamCMD home
-  of its own, so it uses these; a cache without them runs SteamCMD once.
+  of its own, so it uses these; a cache without them runs SteamCMD once. A
+  SteamCMD run starts from them too, so SteamCMD only checks for a newer client
+  instead of downloading itself (~40 MB) in each new container.
 - `work/cache/depotcache`: SteamCMD's depot manifests, copied into the throwaway
   container's Steam home before the download and back after. An update needs the
   installed build's manifest; Steam refuses superseded manifests to anonymous

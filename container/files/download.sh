@@ -3,7 +3,8 @@
 #   <work>/cache/ark-server  persistent SteamCMD install; later runs download only changed files
 #   <work>/cache/depotcache  SteamCMD's depot manifests; an update needs the installed build's
 #                            (Steam refuses old manifests to anonymous logins: "state is 0x6")
-#   <work>/cache/steam-client SteamCMD's client files from the last download
+#   <work>/cache/steam-client SteamCMD's client files from the last download; seeded
+#                            into its home so SteamCMD doesn't download itself again
 #   <work>/out/steam-client  those client files (Proton needs them at runtime)
 #   <work>/out/layers/0..4   the server, split by ark-split-layers.sh
 # out/ holds hardlinks into cache/, so it costs no extra disk. Hardlinks can't cross
@@ -29,7 +30,10 @@ if [[ -z "${ARK_BUILD_NO_CACHE:-}" && "${ARK_STEAM_BUILD_ID:-}" =~ ^[0-9]+$ && -
 else
   # SteamCMD's client files land in $HOME/.local/share/Steam. steamcmd.dockerfile
   # sets HOME to the runtime image's home, so recorded paths match it.
-  mkdir -p "$cache"
+  mkdir -p "$cache" "$HOME/.local/share/Steam"
+  # SteamCMD updates its own client in there; starting from the last run's copy
+  # skips that download (~40 MB) unless Steam has published a newer client.
+  [[ -d "$client" ]] && cp -a "$client/." "$HOME/.local/share/Steam/"
   depots="$work/cache/depotcache"
   steam_depots="$HOME/.local/share/Steam/depotcache"
   mkdir -p "$depots" "$steam_depots"

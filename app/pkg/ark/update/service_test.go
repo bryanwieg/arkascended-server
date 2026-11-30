@@ -235,17 +235,21 @@ func TestBuildLocalImageBuildsFromEmbeddedRecipe(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(contextDir, "dockerfile")); err != nil {
 		t.Fatalf("recipe not extracted: %v", err)
 	}
-	if len(r.builds) != 3 {
-		t.Fatalf("expected 3 builds (steamcmd, stage 1, labels), got %d", len(r.builds))
+	if len(r.builds) != 4 {
+		t.Fatalf("expected 4 builds (steamcmd, files, stage 1, labels), got %d", len(r.builds))
 	}
-	if r.builds[1].Tag != "ark-server:base" || len(r.builds[1].BuildArgs) != 1 ||
+	if r.builds[1].Tag != LocalFilesImageRef("200") || len(r.builds[1].BuildArgs) != 1 ||
 		r.builds[1].BuildArgs["BASE_IMAGE"] != arkcontainer.BaseImageRef() {
-		t.Fatalf("base build %+v, want BASE_IMAGE only", r.builds[1])
+		t.Fatalf("files build %+v, want BASE_IMAGE only", r.builds[1])
 	}
-	if fmt.Sprint(r.withFiles) != "[false true false]" {
-		t.Fatalf("ark-files in context per build %v, want only in stage 1", r.withFiles)
+	if r.builds[2].Tag != "ark-server:base" || len(r.builds[2].BuildArgs) != 1 ||
+		r.builds[2].BuildArgs["FILES_IMAGE"] != LocalFilesImageRef("200") {
+		t.Fatalf("stage 1 build %+v, want FILES_IMAGE only", r.builds[2])
 	}
-	labeled := r.builds[2]
+	if fmt.Sprint(r.withFiles) != "[false true false false]" {
+		t.Fatalf("ark-files in context per build %v, want only in the files build", r.withFiles)
+	}
+	labeled := r.builds[3]
 	if labeled.Tag != LocalImageRef("200") || strings.Join(labeled.ExtraTags, ",") != "ark-server:98.6,ark-server:latest" {
 		t.Fatalf("labeled build tags %q %v", labeled.Tag, labeled.ExtraTags)
 	}
@@ -290,11 +294,11 @@ func TestBuildLocalImageGetsTheBaseImage(t *testing.T) {
 		local      bool
 		pullErr    error
 		wantPull   bool
-		wantBuilds int // base build + the steamcmd and two runtime builds
+		wantBuilds int // base build + the steamcmd, files, stage 1 and labels builds
 	}{
-		{name: "local copy", local: true, wantBuilds: 3},
-		{name: "pulled", wantPull: true, wantBuilds: 3},
-		{name: "pull fails: built here", pullErr: errors.New("denied"), wantPull: true, wantBuilds: 4},
+		{name: "local copy", local: true, wantBuilds: 4},
+		{name: "pulled", wantPull: true, wantBuilds: 4},
+		{name: "pull fails: built here", pullErr: errors.New("denied"), wantPull: true, wantBuilds: 5},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newBuildRig()
@@ -309,14 +313,91 @@ func TestBuildLocalImageGetsTheBaseImage(t *testing.T) {
 			if len(r.builds) != tc.wantBuilds {
 				t.Fatalf("got %d builds, want %d", len(r.builds), tc.wantBuilds)
 			}
-			if tc.wantBuilds == 4 && (r.builds[0].Tag != base || !strings.HasSuffix(r.builds[0].Dockerfile, "base.dockerfile")) {
+			if tc.wantBuilds == 5 && (r.builds[0].Tag != base || !strings.HasSuffix(r.builds[0].Dockerfile, "base.dockerfile")) {
 				t.Fatalf("first build %+v, want base.dockerfile tagged %s", r.builds[0], base)
 			}
-			if got := r.builds[len(r.builds)-2].BuildArgs["BASE_IMAGE"]; got != base {
-				t.Fatalf("runtime build BASE_IMAGE %q, want %s", got, base)
+			if got := r.builds[len(r.builds)-3].BuildArgs["BASE_IMAGE"]; got != base {
+				t.Fatalf("files build BASE_IMAGE %q, want %s", got, base)
+			}
+			if got := r.builds[len(r.builds)-2].BuildArgs["FILES_IMAGE"]; got != LocalFilesImageRef("200") {
+				t.Fatalf("stage 1 build FILES_IMAGE %q, want %s", got, LocalFilesImageRef("200"))
 			}
 		})
 	}
+}
+
+// TestBuildLocalImageReusesFilesImage: with the files image for Steam's build, stage 1
+// is built on it with no SteamCMD run, no server files in any context and no disk check.
+func TestBuildLocalImageReusesFilesImage(t *testing.T) {
+	r := newBuildRig()
+	r.exists[LocalFilesImageRef("200")] = true
+	r.free = 0
+	stateDir := t.TempDir()
+	result, err := r.service().BuildLocalImage(context.Background(), stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result != (BuildResult{Image: LocalImageRef("200"), BuildID: "200", Version: "98.6", Built: true}) {
+		t.Fatalf("result %+v", result)
+	}
+	if len(r.runs) != 0 || len(r.builds) != 2 || fmt.Sprint(r.withFiles) != "[false false]" {
+		t.Fatalf("runs %d, builds %+v, ark-files per build %v; want no SteamCMD and stage 1 + labels without ark-files", len(r.runs), r.builds, r.withFiles)
+	}
+	if stage1 := r.builds[0]; stage1.Tag != "ark-server:base" || len(stage1.BuildArgs) != 1 ||
+		stage1.BuildArgs["FILES_IMAGE"] != LocalFilesImageRef("200") || stage1.NoCache {
+		t.Fatalf("stage 1 build %+v, want FILES_IMAGE only, cached", stage1)
+	}
+	if r.builds[1].Tag != LocalImageRef("200") {
+		t.Fatalf("labels build tag %q", r.builds[1].Tag)
+	}
+	assertNoServerFiles(t, stateDir)
+}
+
+// TestBuildLocalImageBuildsTheFilesImage: a missing files image or ARK_BUILD_NO_CACHE
+// runs SteamCMD, builds and tags the files image, and builds stage 1 from it.
+func TestBuildLocalImageBuildsTheFilesImage(t *testing.T) {
+	files := LocalFilesImageRef("200")
+	for _, tc := range []struct {
+		name, noCache string
+		exists        bool
+	}{
+		{name: "missing"},
+		{name: "ARK_BUILD_NO_CACHE", noCache: "1", exists: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("ARK_BUILD_NO_CACHE", tc.noCache)
+			r := newBuildRig()
+			r.exists[files] = tc.exists
+			stateDir := t.TempDir()
+			if _, err := r.service().BuildLocalImage(context.Background(), stateDir); err != nil {
+				t.Fatal(err)
+			}
+			if len(r.runs) != 1 || len(r.builds) != 4 || fmt.Sprint(r.withFiles) != "[false true false false]" {
+				t.Fatalf("runs %d, builds %d, ark-files per build %v; want one SteamCMD run and ark-files in the files build only", len(r.runs), len(r.builds), r.withFiles)
+			}
+			wantNoCache := tc.noCache != ""
+			filesBuild, stage1 := r.builds[1], r.builds[2]
+			if filesBuild.Tag != files || filepath.Base(filesBuild.Dockerfile) != "dockerfile.files" || filesBuild.NoCache != wantNoCache {
+				t.Fatalf("files build %+v, want dockerfile.files tagged %s, NoCache=%v", filesBuild, files, wantNoCache)
+			}
+			if stage1.BuildArgs["FILES_IMAGE"] != files || stage1.NoCache != wantNoCache {
+				t.Fatalf("stage 1 build %+v, want FILES_IMAGE=%s, NoCache=%v", stage1, files, wantNoCache)
+			}
+			assertNoServerFiles(t, stateDir)
+		})
+	}
+
+	t.Run("files build fails", func(t *testing.T) {
+		r := newBuildRig()
+		r.failTag = files
+		_, err := r.service().BuildLocalImage(context.Background(), t.TempDir())
+		if err == nil || !strings.Contains(err.Error(), "server files image build failed") {
+			t.Fatalf("err = %v, want the files image build failure", err)
+		}
+		if len(r.builds) != 2 {
+			t.Fatalf("builds %+v, want no stage 1 build after the files build failed", r.builds)
+		}
+	})
 }
 
 func TestBuildLocalImageSkipsExistingBuild(t *testing.T) {
@@ -375,6 +456,9 @@ func TestBuildLocalImageRefusesWithoutWork(t *testing.T) {
 			}
 			if tc.name != "steam moved on" && len(r.builds) != 0 {
 				t.Fatalf("no image build expected, got %d", len(r.builds))
+			}
+			if tc.name == "steam moved on" && strings.Join(r.removed, ",") != LocalFilesImageRef("200") {
+				t.Fatalf("removed %v, want the files image of the wrong build", r.removed)
 			}
 		})
 	}
@@ -449,8 +533,8 @@ func TestBuildLocalImageRunsSteamCMDThroughEngine(t *testing.T) {
 			}
 			filesDir := filepath.Join(stateDir, "build", "context", "files")
 			workDir := filepath.Join(stateDir, "build", "work")
-			if len(r.builds) != 3 || len(r.runs) != 1 {
-				t.Fatalf("got %d builds and %d runs, want 3 and 1", len(r.builds), len(r.runs))
+			if len(r.builds) != 4 || len(r.runs) != 1 {
+				t.Fatalf("got %d builds and %d runs, want 4 and 1", len(r.builds), len(r.runs))
 			}
 			steamcmd := r.builds[0]
 			if steamcmd.Tag != "arkascended-steamcmd" || steamcmd.Context != filesDir || steamcmd.Dockerfile != filepath.Join(filesDir, "steamcmd.dockerfile") {

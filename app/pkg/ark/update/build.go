@@ -20,8 +20,8 @@ import (
 	"github.com/compose-spec/compose-go/v2/types"
 )
 
-// FilesImageRepo is the server files image older ark-cli versions built;
-// image cleanup still removes the ones they left behind.
+// FilesImageRepo holds the server files images stage 1 builds on (LocalFilesImageRef).
+// Tags older ark-cli versions left there (:<build>, :latest) never match one.
 const FilesImageRepo = "ark-server-files"
 
 // StateDir returns <compose file's directory>/.ark-manage as an absolute path.
@@ -85,33 +85,35 @@ func (s *Service) existingBuild(ctx context.Context, image, buildID string) (Bui
 
 func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (BuildResult, error) {
 	contextDir := filepath.Join(stateDir, "build", "context")
-	arkFiles := filepath.Join(contextDir, "ark-files")
 	// A killed earlier build may have left the server files here; they must not count against free space.
-	if err := os.RemoveAll(arkFiles); err != nil {
-		return BuildResult{}, fmt.Errorf("Error: could not remove %s: %w", arkFiles, err)
+	for _, dir := range []string{filepath.Join(contextDir, "ark-files"), filepath.Join(stateDir, "build", "work", "out")} {
+		if err := os.RemoveAll(dir); err != nil {
+			return BuildResult{}, fmt.Errorf("Error: could not remove %s: %w", dir, err)
+		}
 	}
-	if err := s.checkBuildDisk(stateDir); err != nil {
-		return BuildResult{}, err
+	noCache := envOrDefault("ARK_BUILD_NO_CACHE", "") != ""
+	filesImage := LocalFilesImageRef(buildID)
+	reuse := false
+	if !noCache {
+		exists, err := s.engine.ImageExists(ctx, filesImage)
+		if err != nil {
+			return BuildResult{}, err
+		}
+		reuse = exists
+	}
+	// Reusing the files image downloads nothing, so it needs no room for one.
+	if !reuse {
+		if err := s.checkBuildDisk(stateDir); err != nil {
+			return BuildResult{}, err
+		}
 	}
 	if err := arkcontainer.Extract(contextDir); err != nil {
 		return BuildResult{}, fmt.Errorf("Error: could not write the image build files to %s: %w", contextDir, err)
 	}
-	baseImage, err := s.ensureBaseImage(ctx, contextDir)
-	if err != nil {
+	if reuse {
+		s.logger.Info("reusing the server files image", "tag", filesImage)
+	} else if err := s.buildFilesImage(ctx, stateDir, contextDir, buildID, filesImage, noCache); err != nil {
 		return BuildResult{}, err
-	}
-
-	// The download (work/out) is moved into the context for the stage 1 build only;
-	// work/cache keeps the install between builds.
-	outDir := filepath.Join(stateDir, "build", "work", "out")
-	defer os.RemoveAll(outDir)
-	defer os.RemoveAll(arkFiles)
-	s.logger.Info("downloading the ARK server with SteamCMD", "build_id", buildID)
-	if err := s.downloadServerFiles(ctx, stateDir, filepath.Join(contextDir, "files"), buildID); err != nil {
-		return BuildResult{}, fmt.Errorf("Error: server files build failed: %w", err)
-	}
-	if err := os.Rename(outDir, arkFiles); err != nil {
-		return BuildResult{}, fmt.Errorf("Error: could not move the server files into the build context: %w", err)
 	}
 
 	baseTag := DefaultLocalImageName + ":" + LocalBaseTagSuffix
@@ -120,14 +122,10 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 		Dockerfile: filepath.Join(contextDir, LocalDockerfilePath),
 		Tag:        baseTag,
 		Context:    contextDir,
-		NoCache:    envOrDefault("ARK_BUILD_NO_CACHE", "") != "",
-		BuildArgs:  map[string]string{"BASE_IMAGE": baseImage},
+		NoCache:    noCache,
+		BuildArgs:  map[string]string{"FILES_IMAGE": filesImage},
 	}); err != nil {
 		return BuildResult{}, fmt.Errorf("Error: base image build failed: %w", err)
-	}
-	// So the labels build does not upload the server files with its context.
-	if err := os.RemoveAll(arkFiles); err != nil {
-		return BuildResult{}, fmt.Errorf("Error: could not remove %s: %w", arkFiles, err)
 	}
 	version, err := s.engine.ReadFileFromImage(ctx, baseTag, ContainerVersionPath)
 	if err != nil {
@@ -138,7 +136,12 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 		return BuildResult{}, fmt.Errorf("Error: failed to read build id from base image: %w", err)
 	}
 	if imageBuildID != buildID {
-		return BuildResult{}, fmt.Errorf("Error: built ARK build %s, but Steam reported %s; run the update again", imageBuildID, buildID)
+		mismatch := fmt.Errorf("Error: built ARK build %s, but Steam reported %s; run the update again", imageBuildID, buildID)
+		if reuse {
+			return BuildResult{}, mismatch
+		}
+		// Its files are not Steam's build, so it must never be reused under this tag.
+		return BuildResult{}, errors.Join(mismatch, s.engine.RemoveImage(ctx, filesImage))
 	}
 
 	image := LocalImageRef(buildID)
@@ -159,6 +162,43 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 	}
 	s.logger.Info("build complete", "tag", image)
 	return BuildResult{Image: image, BuildID: buildID, Version: version, Built: true}, nil
+}
+
+// buildFilesImage downloads the server with SteamCMD and builds it on the base image
+// as filesImage; the server files are in the build context only for this build.
+func (s *Service) buildFilesImage(ctx context.Context, stateDir, contextDir, buildID, filesImage string, noCache bool) error {
+	baseImage, err := s.ensureBaseImage(ctx, contextDir)
+	if err != nil {
+		return err
+	}
+	// The download (work/out) is moved into the context for this build only;
+	// work/cache keeps the install between builds.
+	arkFiles := filepath.Join(contextDir, "ark-files")
+	outDir := filepath.Join(stateDir, "build", "work", "out")
+	defer os.RemoveAll(outDir)
+	defer os.RemoveAll(arkFiles)
+	s.logger.Info("downloading the ARK server with SteamCMD", "build_id", buildID)
+	if err := s.downloadServerFiles(ctx, stateDir, filepath.Join(contextDir, "files"), buildID); err != nil {
+		return fmt.Errorf("Error: server files build failed: %w", err)
+	}
+	if err := os.Rename(outDir, arkFiles); err != nil {
+		return fmt.Errorf("Error: could not move the server files into the build context: %w", err)
+	}
+	s.logger.Info("building the server files image", "tag", filesImage)
+	if err := s.engine.BuildImage(ctx, ark.BuildRequest{
+		Dockerfile: filepath.Join(contextDir, LocalFilesDockerfilePath),
+		Tag:        filesImage,
+		Context:    contextDir,
+		NoCache:    noCache,
+		BuildArgs:  map[string]string{"BASE_IMAGE": baseImage},
+	}); err != nil {
+		return fmt.Errorf("Error: server files image build failed: %w", err)
+	}
+	// So the later builds do not upload the server files with their context.
+	if err := os.RemoveAll(arkFiles); err != nil {
+		return fmt.Errorf("Error: could not remove %s: %w", arkFiles, err)
+	}
+	return nil
 }
 
 // downloadServerFiles downloads the server with SteamCMD in a container

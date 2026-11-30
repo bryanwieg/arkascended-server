@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"strings"
+	"time"
 
 	controlapi "github.com/moby/buildkit/api/services/control"
 	"github.com/moby/moby/api/types/jsonstream"
@@ -15,17 +16,18 @@ const buildLogTailLines = 20
 // buildLog turns BuildKit's progress trace into log lines. The API sends each step's output
 // as protobuf StatusResponse messages inside "moby.buildkit.trace" aux messages; without
 // decoding them a failed build reports only "did not complete successfully: exit code: 1".
-// Every output line goes to the debug log (ark-cli -v), and the last lines are kept for the
-// error message.
+// Every output line goes to the debug log (ark-cli -v), as does each finished step with
+// whether it came from the build cache, and the last lines are kept for the error message.
 type buildLog struct {
 	logger  *slog.Logger
 	names   map[string]string // vertex digest -> step name, e.g. "[ark_download 5/5] RUN ..."
 	partial map[string]string // vertex digest -> output not yet ended by a newline
+	done    map[string]bool   // vertex digests whose completion was logged
 	tail    []string
 }
 
 func newBuildLog(logger *slog.Logger) *buildLog {
-	return &buildLog{logger: logger, names: map[string]string{}, partial: map[string]string{}}
+	return &buildLog{logger: logger, names: map[string]string{}, partial: map[string]string{}, done: map[string]bool{}}
 }
 
 // handle is the aux callback for jsonmessage.DisplayJSONMessagesStream.
@@ -45,6 +47,15 @@ func (b *buildLog) handle(msg jsonstream.Message) {
 		b.names[v.GetDigest()] = v.GetName()
 		if v.GetError() != "" {
 			b.add(v.GetDigest(), "ERROR: "+v.GetError())
+		}
+		// Shows in a -v log whether a rebuild reused its layers (the server files are ~12 GB).
+		if v.GetCompleted() != nil && !b.done[v.GetDigest()] {
+			b.done[v.GetDigest()] = true
+			var took time.Duration
+			if v.GetStarted() != nil {
+				took = v.GetCompleted().AsTime().Sub(v.GetStarted().AsTime()).Round(time.Millisecond)
+			}
+			b.logger.Debug("build step done", "step", v.GetName(), "cached", v.GetCached(), "took", took)
 		}
 	}
 	for _, l := range status.GetLogs() {

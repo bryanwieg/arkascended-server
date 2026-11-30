@@ -6,10 +6,12 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	controlapi "github.com/moby/buildkit/api/services/control"
 	"github.com/moby/moby/api/types/jsonstream"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // traceMessage encodes status the way the daemon does: proto bytes, JSON-encoded into Aux.
@@ -74,5 +76,29 @@ func TestBuildLogTailIsBounded(t *testing.T) {
 	}))
 	if got := strings.Count(b.tailText(), "\n") + 1; got != buildLogTailLines {
 		t.Fatalf("expected %d tail lines, got %d", buildLogTailLines, got)
+	}
+}
+
+func TestBuildLogLogsEachFinishedStepOnceWithCacheState(t *testing.T) {
+	var debug bytes.Buffer
+	b := newBuildLog(slog.New(slog.NewTextHandler(&debug, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	start := time.Date(2026, 11, 28, 14, 17, 0, 0, time.UTC)
+	copyStep := "[runtime 3/9] COPY ark-files/layers/0 /home/ark-user/ark-server"
+	b.handle(traceMessage(t, &controlapi.StatusResponse{Vertexes: []*controlapi.Vertex{
+		{Digest: "sha256:copy", Name: copyStep, Started: timestamppb.New(start)}, // running: not logged yet
+		{Digest: "sha256:cached", Name: "[runtime 2/9] COPY steam-client", Cached: true, Started: timestamppb.New(start), Completed: timestamppb.New(start)},
+	}}))
+	for range 2 { // BuildKit may resend a finished vertex
+		b.handle(traceMessage(t, &controlapi.StatusResponse{Vertexes: []*controlapi.Vertex{
+			{Digest: "sha256:copy", Name: copyStep, Started: timestamppb.New(start), Completed: timestamppb.New(start.Add(4 * time.Second))},
+		}}))
+	}
+	got := debug.String()
+	if n := strings.Count(got, "build step done"); n != 2 {
+		t.Fatalf("want 2 finished-step lines, got %d:\n%s", n, got)
+	}
+	if !strings.Contains(got, `step="[runtime 2/9] COPY steam-client" cached=true took=0s`) ||
+		!strings.Contains(got, `step="`+copyStep+`" cached=false took=4s`) {
+		t.Fatalf("finished-step lines lack step, cache state or duration:\n%s", got)
 	}
 }

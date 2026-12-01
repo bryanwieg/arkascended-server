@@ -84,6 +84,7 @@ func (s *Service) existingBuild(ctx context.Context, image, buildID string) (Bui
 }
 
 func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (BuildResult, error) {
+	attemptStart := time.Now()
 	contextDir := filepath.Join(stateDir, "build", "context")
 	// A killed earlier build may have left the server files here; they must not count against free space.
 	for _, dir := range []string{filepath.Join(contextDir, "ark-files"), filepath.Join(stateDir, "build", "work", "out")} {
@@ -110,15 +111,12 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 	if err := arkcontainer.Extract(contextDir); err != nil {
 		return BuildResult{}, fmt.Errorf("Error: could not write the image build files to %s: %w", contextDir, err)
 	}
-	if reuse {
-		s.logger.Info("reusing the server files image", "tag", filesImage)
-	} else if err := s.buildFilesImage(ctx, stateDir, contextDir, buildID, filesImage, noCache); err != nil {
-		return BuildResult{}, err
-	}
-	// The files image holds the server files; BuildKit's copy of them is never reused,
-	// so every attempt from here on, failed or not, ends by removing it.
+	// BuildKit's copy of the server files and their context upload are never reused,
+	// so every attempt from here on, failed or not, ends by removing them. A files
+	// build that fails after its upload leaves no files image to anchor the upload,
+	// so the attempt's start anchors it too.
 	defer func() {
-		reclaimed, err := s.engine.PruneBuildCache(ctx, "ark-files/")
+		reclaimed, err := s.pruneArkBuildCache(ctx, attemptStart)
 		switch {
 		case err != nil:
 			s.logger.Warn("could not remove the server files build cache", "error", err)
@@ -126,6 +124,11 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 			s.logger.Info("removed the server files build cache", "reclaimed_bytes", reclaimed)
 		}
 	}()
+	if reuse {
+		s.logger.Info("reusing the server files image", "tag", filesImage)
+	} else if err := s.buildFilesImage(ctx, stateDir, contextDir, buildID, filesImage, noCache); err != nil {
+		return BuildResult{}, err
+	}
 
 	baseTag := DefaultLocalImageName + ":" + LocalBaseTagSuffix
 	s.logger.Info("building base image", "tag", baseTag)

@@ -11,8 +11,10 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	arkcontainer "ark-container"
 	"pkg/ark"
@@ -170,10 +172,12 @@ type buildRig struct {
 	baseID    string
 	free      int64
 	steam     error
-	// prunes[i]: the description filter of a PruneBuildCache call and the builds run before it.
-	prunes    []string
-	reclaimed int64
-	pruneErr  error
+	// cache: the build cache; the files build adds its context upload and, when it
+	// succeeds, its ark-files/ record.
+	cache []ark.BuildCacheRecord
+	// prunes: "after N builds" for each build-cache listing, then each pruned record ID.
+	prunes   []string
+	pruneErr error
 }
 
 func (r *buildRig) service() *Service {
@@ -190,8 +194,14 @@ func (r *buildRig) service() *Service {
 			r.builds = append(r.builds, req)
 			_, err := os.Stat(filepath.Join(req.Context, "ark-files"))
 			r.withFiles = append(r.withFiles, err == nil)
+			if req.Tag == LocalFilesImageRef("200") {
+				r.cache = append(r.cache, ark.BuildCacheRecord{ID: "upload", Description: "http url http://build-context-x", Size: 12 << 30, CreatedAt: time.Now()})
+			}
 			if req.Tag == r.failTag {
 				return errors.New("build failed")
+			}
+			if req.Tag == LocalFilesImageRef("200") {
+				r.cache = append(r.cache, ark.BuildCacheRecord{ID: "files", Description: "COPY ark-files/ /opt/ark", Size: 4096, CreatedAt: time.Now()})
 			}
 			return nil
 		},
@@ -215,9 +225,17 @@ func (r *buildRig) service() *Service {
 			r.copies = append(r.copies, image+":"+src+" -> "+dst)
 			return r.copyErr
 		},
-		PruneBuildCacheFn: func(_ context.Context, descriptionContains string) (int64, error) {
-			r.prunes = append(r.prunes, fmt.Sprintf("%s after %d builds", descriptionContains, len(r.builds)))
-			return r.reclaimed, r.pruneErr
+		BuildCacheRecordsFn: func(context.Context) ([]ark.BuildCacheRecord, error) {
+			r.prunes = append(r.prunes, fmt.Sprintf("after %d builds", len(r.builds)))
+			return r.cache, nil
+		},
+		PruneBuildCacheRecordFn: func(_ context.Context, id string) (int64, error) {
+			if r.pruneErr != nil {
+				return 0, r.pruneErr
+			}
+			r.prunes = append(r.prunes, id)
+			i := slices.IndexFunc(r.cache, func(c ark.BuildCacheRecord) bool { return c.ID == id })
+			return r.cache[i].Size, nil
 		},
 	})
 	s.FetchText = func(string) (string, error) { return steamBuild200, r.steam }
@@ -408,34 +426,40 @@ func TestBuildLocalImageBuildsTheFilesImage(t *testing.T) {
 	})
 }
 
-// TestBuildLocalImagePrunesArkBuildCache: every build attempt past the files image, built,
-// reused or failed later, ends by pruning ARK's server-file build cache once; a failed prune is a warning.
+// TestBuildLocalImagePrunesArkBuildCache: every build attempt past the files step, built,
+// reused or failed, ends by pruning ARK's build cache once: the ark-files/ record and the
+// context upload created during the attempt, not one from before it; a failed prune is a warning.
 func TestBuildLocalImagePrunesArkBuildCache(t *testing.T) {
 	built := BuildResult{Image: LocalImageRef("200"), BuildID: "200", Version: "98.6", Built: true}
+	const uploadAndFiles = "reclaimed_bytes=12884905984" // 12 GiB upload + 4096
 	for _, tc := range []struct {
 		name       string
 		reuse      bool
 		failTag    string
-		reclaimed  int64
 		pruneErr   error
 		wantResult BuildResult
 		wantErr    string
 		wantPrunes string
 		wantLog    string
 	}{
-		{name: "full build", reclaimed: 4096, wantResult: built, wantPrunes: "[ark-files/ after 4 builds]",
-			wantLog: "level=INFO msg=\"removed the server files build cache\" reclaimed_bytes=4096"},
-		{name: "reuse build", reuse: true, wantResult: built, wantPrunes: "[ark-files/ after 2 builds]"},
-		{name: "stage 1 fails after the files build", failTag: "ark-server:base", reclaimed: 4096,
-			wantErr: "base image build failed: build failed", wantPrunes: "[ark-files/ after 3 builds]",
-			wantLog: "level=INFO msg=\"removed the server files build cache\" reclaimed_bytes=4096"},
-		{name: "prune fails", pruneErr: errors.New("daemon gone"), wantResult: built, wantPrunes: "[ark-files/ after 4 builds]",
+		{name: "full build", wantResult: built, wantPrunes: "[after 4 builds upload files]",
+			wantLog: "level=INFO msg=\"removed the server files build cache\" " + uploadAndFiles},
+		{name: "reuse build", reuse: true, wantResult: built, wantPrunes: "[after 2 builds]"},
+		{name: "files build fails after its upload", failTag: LocalFilesImageRef("200"),
+			wantErr: "server files image build failed: build failed", wantPrunes: "[after 2 builds upload]",
+			wantLog: "level=INFO msg=\"removed the server files build cache\" reclaimed_bytes=12884901888"},
+		{name: "stage 1 fails after the files build", failTag: "ark-server:base",
+			wantErr: "base image build failed: build failed", wantPrunes: "[after 3 builds upload files]",
+			wantLog: "level=INFO msg=\"removed the server files build cache\" " + uploadAndFiles},
+		{name: "prune fails", pruneErr: errors.New("daemon gone"), wantResult: built, wantPrunes: "[after 4 builds]",
 			wantLog: "level=WARN msg=\"could not remove the server files build cache\" error=\"daemon gone\""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newBuildRig()
 			r.exists[LocalFilesImageRef("200")] = tc.reuse
-			r.failTag, r.reclaimed, r.pruneErr = tc.failTag, tc.reclaimed, tc.pruneErr
+			r.failTag, r.pruneErr = tc.failTag, tc.pruneErr
+			// An unused upload from before the attempt, with no files image to anchor it, stays.
+			r.cache = []ark.BuildCacheRecord{{ID: "earlier", Description: "copy /context /", Size: 12 << 30, CreatedAt: time.Now().Add(-time.Minute)}}
 			s := r.service()
 			var logs bytes.Buffer
 			s.logger = slog.New(slog.NewTextHandler(&logs, nil))

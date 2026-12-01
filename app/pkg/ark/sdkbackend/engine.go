@@ -193,6 +193,22 @@ func (e *SDKEngine) ImageLabels(ctx context.Context, image string) (map[string]s
 	return labels, nil
 }
 
+func (e *SDKEngine) ImageCreated(ctx context.Context, image string) (time.Time, error) {
+	e.logger.Debug("ImageCreated", "image", image)
+	result, err := e.cli.ImageInspect(ctx, image)
+	if err != nil {
+		if errdefs.IsNotFound(err) {
+			return time.Time{}, fmt.Errorf("image %q: %w", image, ark.ErrNotFound)
+		}
+		return time.Time{}, err
+	}
+	created, err := time.Parse(time.RFC3339Nano, result.Created)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("image %q creation time: %w", image, err)
+	}
+	return created, nil
+}
+
 func (e *SDKEngine) BuildImage(ctx context.Context, req ark.BuildRequest) error {
 	e.logger.Debug("BuildImage", "tag", req.Tag, "dockerfile", req.Dockerfile, "context", req.Context)
 
@@ -434,56 +450,40 @@ func (e *SDKEngine) PruneDangling(ctx context.Context) error {
 	return nil
 }
 
-func (e *SDKEngine) PruneBuildCache(ctx context.Context, descriptionContains string) (int64, error) {
-	e.logger.Debug("PruneBuildCache", "description_contains", descriptionContains)
-	if descriptionContains == "" {
-		return 0, errors.New("prune build cache: empty description filter")
-	}
+func (e *SDKEngine) BuildCacheRecords(ctx context.Context) ([]ark.BuildCacheRecord, error) {
+	e.logger.Debug("BuildCacheRecords")
 	usage, err := e.cli.DiskUsage(ctx, dockerclient.DiskUsageOptions{BuildCache: true, Verbose: true})
 	if err != nil {
-		return 0, fmt.Errorf("list build cache: %w", err)
+		return nil, fmt.Errorf("list build cache: %w", err)
 	}
-	children := map[string][]string{}
-	matches := []string{}
+	var records []ark.BuildCacheRecord
 	for _, r := range usage.BuildCache.Items {
+		// Without an ID a record cannot be pruned, so it is not listed.
 		if r.ID == "" {
 			continue
 		}
-		for _, p := range r.Parents {
-			children[p] = append(children[p], r.ID)
-		}
-		if strings.Contains(r.Description, descriptionContains) {
-			matches = append(matches, r.ID)
-		}
+		records = append(records, ark.BuildCacheRecord{
+			ID:          r.ID,
+			Parents:     r.Parents,
+			Description: r.Description,
+			Size:        r.Size,
+			CreatedAt:   r.CreatedAt,
+			InUse:       r.InUse,
+		})
 	}
-	// The daemon refuses to prune a record while one built on it exists, so
-	// a post-order walk over children prunes every descendant before its parent.
-	visited := map[string]bool{}
-	order := []string{}
-	var visit func(id string)
-	visit = func(id string) {
-		if visited[id] {
-			return
-		}
-		visited[id] = true
-		for _, c := range children[id] {
-			visit(c)
-		}
-		order = append(order, id)
+	return records, nil
+}
+
+func (e *SDKEngine) PruneBuildCacheRecord(ctx context.Context, id string) (int64, error) {
+	e.logger.Debug("PruneBuildCacheRecord", "id", id)
+	if id == "" {
+		return 0, errors.New("prune build cache record: empty id")
 	}
-	for _, id := range matches {
-		visit(id)
+	res, err := e.cli.BuildCachePrune(ctx, dockerclient.BuildCachePruneOptions{All: true, Filters: dockerclient.Filters{}.Add("id", id)})
+	if err != nil {
+		return 0, fmt.Errorf("prune build cache record %s: %w", id, err)
 	}
-	var reclaimed int64
-	for _, id := range order {
-		// One id per call: the prune filter takes a single id value.
-		res, err := e.cli.BuildCachePrune(ctx, dockerclient.BuildCachePruneOptions{All: true, Filters: dockerclient.Filters{}.Add("id", id)})
-		if err != nil {
-			return reclaimed, fmt.Errorf("prune build cache record %s: %w", id, err)
-		}
-		reclaimed += int64(res.Report.SpaceReclaimed) //nolint:gosec // G115: bytes the daemon freed, far below 2^63
-	}
-	return reclaimed, nil
+	return int64(res.Report.SpaceReclaimed), nil //nolint:gosec // G115: bytes the daemon freed, far below 2^63
 }
 
 func (e *SDKEngine) Rootless(ctx context.Context) (bool, error) {

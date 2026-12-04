@@ -6,7 +6,7 @@
 #
 # Bumping the refresh line rebuilds the base with current Ubuntu packages
 # (.github/workflows/base-refresh.yml does it monthly).
-# refresh: 2026-11
+# refresh: 2026-12
 
 ARG PROTON_VERSION=11-15
 # Build-only stages are pinned so a new Ubuntu release can't invalidate their cached

@@ -194,6 +194,21 @@ save is never archived.
 - A failed `saveworld` RCON call is retried (`BACKUP_RCON_SAVE_MAX_RETRIES`,
   `BACKUP_RCON_SAVE_RETRY_DELAY_SECONDS`).
 
+After the save is confirmed and the save files stop changing, the script
+copies `Saved/` (without `Logs/` and `clusters/`) next to the archive and
+compresses the copy, not the live folder. ARK's own autosave timer is not
+reset by `saveworld`, so an autosave can land right after it:
+
+- If any save file changes during the copy, the copy is discarded. The script
+  waits for the files to stop changing again (the next autosave is then a full
+  autosave period away) and copies once more. A second change fails the
+  backup.
+- The copied world files under `SavedArks/` get the SQLite check before they
+  are archived.
+- The copy needs free space the size of `Saved/` (without `Logs/` and
+  `clusters/`) in the container for the length of the backup; with less, the
+  backup fails before copying.
+
 All defaults: [configuration.md](../reference/configuration.md).
 
 ## Related

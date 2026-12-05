@@ -1,4 +1,4 @@
-"""Backup metadata generation: write backup-metadata.json before archiving."""
+"""Backup metadata generation: write backup-metadata.json into the copy being archived."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from _logging import emit_event
-from runtime_utils import SAVED_DIR
 
 METADATA_FILENAME = "backup-metadata.json"
 
@@ -43,20 +42,12 @@ def build_metadata_dict() -> dict:
     }
 
 
-def write_backup_metadata() -> Path:
+def write_backup_metadata(saved_dir: Path) -> Path:
     metadata = build_metadata_dict()
-    path = SAVED_DIR / METADATA_FILENAME
+    path = saved_dir / METADATA_FILENAME
     path.write_text(json.dumps(metadata, indent=2))
     emit_event("backup", f"wrote backup metadata to {path}")
     return path
-
-
-def remove_backup_metadata() -> None:
-    path = SAVED_DIR / METADATA_FILENAME
-    try:  # noqa: SIM105
-        path.unlink(missing_ok=True)
-    except OSError:
-        pass
 
 
 def read_backup_metadata(archive_path: Path) -> dict | None:

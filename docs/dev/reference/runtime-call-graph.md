@@ -76,7 +76,9 @@ flowchart TD
     B --> C[archive_args: validate extension tar/tar.gz/tar.zst]
     B2 --> C
     C --> D[pre_backup_save: RCON saveworld + wait for save marker, then until save files stop changing; skipped if server not running]
-    D --> D1[write metadata, tar Saved excluding Logs and clusters]
+    D --> D0[copy Saved excluding Logs and clusters; a save file changed meanwhile → wait until settled, copy once more]
+    D0 --> D0b[SQLite quick_check of the copied SavedArks .ark files]
+    D0b --> D1[write metadata into the copy, tar the copy, delete the copy]
     D1 --> D2[validate_archive_contents: SQLite check of SavedArks .ark files]
     D2 -->|"fail, retries left"| D
     D2 -->|"ok"| D3[host: copy archive out, ApplyRetention]

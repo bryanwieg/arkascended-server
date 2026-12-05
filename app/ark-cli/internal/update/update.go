@@ -93,8 +93,10 @@ func runUpdateCommand(req UpdateCommandRequest) error {
 		return nil
 	}
 	if req.Restart || req.Rollout {
-		// Each restarted instance's start removes images that became unused.
-		return rolloutUpdatedInstances(composeFile, updates)
+		err := rolloutUpdatedInstances(composeFile, updates)
+		// A successful rollout drops the instance's rollback image; remove it now that no container uses it.
+		compose.RemoveOldImages(core.CurrentAppDeps(), composeFile)
+		return err
 	}
 	for _, u := range updates {
 		core.Infof("Built %s. Switch with: ark-cli update instance --instance %s --rollout\n", u.To, u.Instance)

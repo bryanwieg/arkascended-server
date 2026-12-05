@@ -97,12 +97,15 @@ func setPrevious(req RolloutRequest) error {
 	return SaveState(req.StateDir, req.Instance, st)
 }
 
-// record saves attempt as the instance's last attempt.
+// record saves attempt as the instance's last attempt, and drops the rollback image after a success.
 func record(req RolloutRequest, attempt UpdateAttempt) error {
 	st, err := LoadState(req.StateDir, req.Instance)
 	if err != nil {
 		return err
 	}
 	st.LastAttempt = &attempt
+	if attempt.Result == ResultSucceeded {
+		st.PreviousImage = "" // the new image came up ready; image cleanup may now remove the old one
+	}
 	return SaveState(req.StateDir, req.Instance, st)
 }

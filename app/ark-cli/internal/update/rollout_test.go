@@ -162,6 +162,34 @@ func TestRunUpdateLocalRolloutSwitchesImage(t *testing.T) {
 	}
 }
 
+// TestRunUpdateLocalRolloutRemovesRollbackImage: once the new image is ready, the
+// rollout drops the old image instead of keeping it for a rollback.
+func TestRunUpdateLocalRolloutRemovesRollbackImage(t *testing.T) {
+	fakeBackups(t)
+	var removed []string
+	trackRemovals := func(d *core.AppDeps) {
+		engine := d.Engine.(*arktest.MockEngine)
+		engine.ImageTagsFn = func(_ context.Context, repo string) (map[string]string, error) {
+			if repo == "ark-server" {
+				return map[string]string{"ark-server:100": "old", newImage: "new"}, nil
+			}
+			return map[string]string{}, nil
+		}
+		engine.RemoveImageFn = func(_ context.Context, ref string) error {
+			removed = append(removed, ref)
+			return nil
+		}
+	}
+	var err error
+	captureStdout(t, func() { _, _, _, err = runLocalUpdate(t, []string{"--rollout"}, false, trackRemovals) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(removed, "ark-server:100") || slices.Contains(removed, newImage) {
+		t.Fatalf("removed %v, want ark-server:100 and not %s", removed, newImage)
+	}
+}
+
 // TestRunUpdateLocalRolloutWithoutStopReasonScript: an instance on an image without
 // ark-stop-reason.py is still updated; the missing reason only warns.
 func TestRunUpdateLocalRolloutWithoutStopReasonScript(t *testing.T) {

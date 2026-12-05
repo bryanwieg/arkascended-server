@@ -46,7 +46,7 @@ func TestRollout(t *testing.T) {
 		wantErr    string       // "" = nil; "rolled back" = wraps ErrRolledBack
 		wantPrev   string
 	}{
-		{name: "success", wantCalls: "stop backup set:new start:1", wantResult: ResultSucceeded, wantPrev: "old"},
+		{name: "success", wantCalls: "stop backup set:new start:1", wantResult: ResultSucceeded, wantPrev: ""},
 		{name: "stop fails", fail: map[string]error{"stop": boom}, wantCalls: "stop", wantErr: "could not stop"},
 		{name: "backup fails", fail: map[string]error{"backup": boom}, wantCalls: "stop backup start:1", wantResult: ResultRolledBack, wantErr: "rolled back", wantPrev: "keep"},
 		{name: "backup and restart fail", fail: map[string]error{"backup": boom, "start:1": boom}, wantCalls: "stop backup start:1", wantResult: ResultRollbackFailed, wantErr: "not rolled back", wantPrev: "keep"},

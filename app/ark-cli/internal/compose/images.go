@@ -7,8 +7,8 @@ import (
 )
 
 // RemoveOldImages drops ARK images that neither the compose services nor any
-// instance's previous image (kept for rollback) reference, once no container
-// uses them. A failure only warns: the command it follows has already succeeded.
+// instance's previous image (kept for rollback while a rollout runs) reference,
+// once no container uses them. A failure only warns: the command it follows has already succeeded.
 func RemoveOldImages(d *core.AppDeps, composeFile string) {
 	if d.UpdateService == nil || d.Engine == nil {
 		return // not wired (CLI tests that don't use images)
@@ -18,7 +18,7 @@ func RemoveOldImages(d *core.AppDeps, composeFile string) {
 		core.Warnf("Warning: could not check for old images: %v\n", err)
 		return
 	}
-	// A corrupt state file must never let cleanup delete an instance's rollback image.
+	// A corrupt state file must never let cleanup delete the rollback image of a rollout in progress.
 	states, err := update.LoadAllStates(update.StateDir(composeFile))
 	if err != nil {
 		core.Warnf("Warning: could not read update state, skipping image cleanup: %v\n", err)

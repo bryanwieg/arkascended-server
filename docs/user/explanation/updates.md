@@ -92,10 +92,12 @@ was run with it set; its alerts name the scheduler container, not the host.
 ## Old images are removed
 
 After `update instance`, and after every `start instance` or `restart instance`,
-the CLI keeps each instance's current image and its previous image (the
-rollback image), plus the `ark-server-files` image of each kept image's ARK
-build, which the next build for that ARK build starts from. Older `ark-server`
-and `ark-server-files` images are removed. After each build, and in this cleanup
+the CLI keeps each instance's current image, plus the `ark-server-files` image
+of each kept image's ARK build, which the next build for that ARK build starts
+from. During `--rollout`, the image an instance ran before (the rollback image)
+is kept too, until the new image is ready; the cleanup at the end of the
+rollout then removes it. Older `ark-server` and `ark-server-files` images are
+removed. After each build, and in this cleanup
 after start and update, ark-cli removes its own build cache: the copies of the
 server files and of the build upload (the build context). Other build cache on
 the host is left alone, except that a large unused upload of another project's

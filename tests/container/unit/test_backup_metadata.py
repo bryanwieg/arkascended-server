@@ -38,23 +38,12 @@ def test_build_metadata_dict_includes_all_fields(meta_mod, monkeypatch):
     assert "backup_timestamp" in data
 
 
-def test_write_and_remove_backup_metadata(meta_mod, monkeypatch, tmp_path):
-    monkeypatch.setattr(meta_mod, "SAVED_DIR", tmp_path)
+def test_write_backup_metadata(meta_mod, monkeypatch, tmp_path):
     monkeypatch.setenv("SESSION_NAME", "test-server")
     monkeypatch.setenv("MAP_NAME", "TheIsland")
-    meta_mod.write_backup_metadata()
-    metadata_path = tmp_path / "backup-metadata.json"
-    assert metadata_path.is_file()
-    data = json.loads(metadata_path.read_text())
+    meta_mod.write_backup_metadata(tmp_path)
+    data = json.loads((tmp_path / "backup-metadata.json").read_text())
     assert data["instance_name"] == "test-server"
-    meta_mod.remove_backup_metadata()
-    assert not metadata_path.exists()
-
-
-def test_remove_backup_metadata_idempotent(meta_mod, monkeypatch, tmp_path):
-    monkeypatch.setattr(meta_mod, "SAVED_DIR", tmp_path)
-    meta_mod.remove_backup_metadata()
-    meta_mod.remove_backup_metadata()
 
 
 def test_read_file_safe_returns_empty_for_missing(meta_mod):
@@ -78,13 +67,11 @@ def test_read_backup_metadata_from_archive(meta_mod, monkeypatch, tmp_path):
     monkeypatch.setenv("MAP_NAME", "TheIsland")
     save_dir = tmp_path / "saved"
     save_dir.mkdir()
-    monkeypatch.setattr(meta_mod, "SAVED_DIR", save_dir)
-    meta_mod.write_backup_metadata()
+    meta_mod.write_backup_metadata(save_dir)
     archive_path = tmp_path / "backup.tar.gz"
     import subprocess
 
     subprocess.run(["tar", "-czf", str(archive_path), "-C", str(save_dir), "."], check=True)
-    meta_mod.remove_backup_metadata()
     result = meta_mod.read_backup_metadata(archive_path)
     assert result is not None
     assert result["instance_name"] == "test-server"
@@ -107,33 +94,29 @@ def test_metadata_included_in_backup_archive(meta_mod, monkeypatch, tmp_path):
     save_dir.mkdir()
     (save_dir / "SavedArks").mkdir()
     (save_dir / "SavedArks" / "test.ark").write_text("fake save data")
-    monkeypatch.setattr(meta_mod, "SAVED_DIR", save_dir)
     monkeypatch.setenv("SESSION_NAME", "test-server")
     monkeypatch.setenv("MAP_NAME", "TheIsland_WP")
 
-    meta_mod.write_backup_metadata()
-    try:
-        archive_path = tmp_path / "backup.tar.gz"
-        import subprocess
+    meta_mod.write_backup_metadata(save_dir)
+    archive_path = tmp_path / "backup.tar.gz"
+    import subprocess
 
-        subprocess.run(
-            ["tar", "-czf", str(archive_path), "-C", str(save_dir), "."],
-            check=True,
-        )
-        result = subprocess.run(
-            ["tar", "-tf", str(archive_path)],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        members = result.stdout.splitlines()
-        assert any("backup-metadata.json" in m for m in members), (
-            f"backup-metadata.json not found in archive; members: {members}"
-        )
-        metadata = meta_mod.read_backup_metadata(archive_path)
-        assert metadata is not None
-        assert metadata["instance_name"] == "test-server"
-        assert metadata["map_name"] == "TheIsland_WP"
-        assert "backup_timestamp" in metadata
-    finally:
-        meta_mod.remove_backup_metadata()
+    subprocess.run(
+        ["tar", "-czf", str(archive_path), "-C", str(save_dir), "."],
+        check=True,
+    )
+    result = subprocess.run(
+        ["tar", "-tf", str(archive_path)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    members = result.stdout.splitlines()
+    assert any("backup-metadata.json" in m for m in members), (
+        f"backup-metadata.json not found in archive; members: {members}"
+    )
+    metadata = meta_mod.read_backup_metadata(archive_path)
+    assert metadata is not None
+    assert metadata["instance_name"] == "test-server"
+    assert metadata["map_name"] == "TheIsland_WP"
+    assert "backup_timestamp" in metadata

@@ -39,9 +39,9 @@ def tar_create_args(output: Path, source_dir: Path, excludes: Sequence[str], des
 ARCHIVE_EXCLUDED_DIRS = ("Logs", CLUSTER_DIR_NAME)
 
 
-def archive_args(output: Path) -> list[str]:
-    """Return the tar command arguments for the given output archive path and extension."""
-    return tar_create_args(output, SAVED_DIR, [f"./{name}" for name in ARCHIVE_EXCLUDED_DIRS])
+def archive_args(output: Path, source: Path = SAVED_DIR) -> list[str]:
+    """Return the tar command arguments archiving source (default SAVED_DIR) for the output's extension."""
+    return tar_create_args(output, source, [f"./{name}" for name in ARCHIVE_EXCLUDED_DIRS])
 
 
 def combined_process_output(result: subprocess.CompletedProcess[str]) -> str:

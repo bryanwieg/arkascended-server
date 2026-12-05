@@ -1,7 +1,8 @@
-"""Backup workflow orchestrator: pre-save, archive, validate, and retry logic."""
+"""Backup workflow orchestrator: pre-save, copy, archive the copy, validate, and retry logic."""
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -9,14 +10,21 @@ from pathlib import Path
 from _logging import emit_error, emit_event, emit_warning
 from runtime_utils import SAVED_DIR, ConfigError, env_int
 
-from .archive_validation import validate_archive_contents
+from .archive_validation import (
+    ArchiveMember,
+    sqlite_candidates,
+    validate_archive_contents,
+    validate_extracted_sqlite_files,
+)
 from .common import (
+    ARCHIVE_EXCLUDED_DIRS,
     archive_args,
     combined_process_output,
     parse_args,
 )
-from .metadata import remove_backup_metadata, write_backup_metadata
-from .save_confirm import pre_backup_save
+from .metadata import write_backup_metadata
+from .save_confirm import load_save_confirm_settings, pre_backup_save
+from .save_markers import saved_files_state, wait_for_saves_settled
 
 
 def finish_with_result(exit_code: int, reason: str) -> int:
@@ -52,6 +60,61 @@ def retry_or_finalize(
     return None
 
 
+def copy_once(copy: Path) -> bool:
+    """Copy SAVED_DIR (without the excluded dirs) to copy; return True if no save file changed meanwhile."""
+    before = saved_files_state(SAVED_DIR, ARCHIVE_EXCLUDED_DIRS)
+    shutil.rmtree(copy, ignore_errors=True)
+    try:
+        shutil.copytree(SAVED_DIR, copy, ignore=lambda d, _: ARCHIVE_EXCLUDED_DIRS if Path(d) == SAVED_DIR else ())
+    except (shutil.Error, OSError) as exc:
+        if saved_files_state(SAVED_DIR, ARCHIVE_EXCLUDED_DIRS) == before:
+            raise  # not a save landing mid-copy
+        emit_warning("backup", f"save files changed while copying: {exc}")
+        return False
+    # copytree keeps sizes and mtimes, so the copy must match the live state from before the copy.
+    return saved_files_state(SAVED_DIR, ARCHIVE_EXCLUDED_DIRS) == before == saved_files_state(copy, ())
+
+
+def copy_saved_dir(copy: Path) -> bool:
+    """Copy SAVED_DIR to copy while no save writes it; a save during the copy (ARK's own autosave) is waited out once.
+
+    ARK's autosave timer ignores our saveworld, so it can fire right after it. Once a save has settled the next
+    autosave is a full period away, so the second copy runs in a quiet window.
+    """
+    need = sum(size for size, _ in saved_files_state(SAVED_DIR, ARCHIVE_EXCLUDED_DIRS).values())
+    free = shutil.disk_usage(copy.parent).free
+    if free < need:
+        emit_error(
+            "backup", f"not enough free space to copy the saves: need {need} bytes, {free} free in {copy.parent}."
+        )
+        return False
+    try:
+        if copy_once(copy):
+            return True
+        settings = load_save_confirm_settings()
+        emit_warning(
+            "backup", "save files changed while copying (ARK autosave); waiting for them to settle, then copying again."
+        )
+        if wait_for_saves_settled(
+            SAVED_DIR, ARCHIVE_EXCLUDED_DIRS, settings.save_timeout, settings.poll_seconds
+        ) and copy_once(copy):
+            return True
+    except OSError as exc:
+        emit_error("backup", f"copying the saves to {copy} failed: {exc}")
+        return False
+    emit_error("backup", "save files kept changing while copying.")
+    return False
+
+
+def copied_saves_valid(copy: Path) -> bool:
+    """Run SQLite quick_check on the copied world saves before they are archived."""
+    members = [ArchiveMember(raw=rel, normalized=rel) for rel in saved_files_state(copy, ())]
+    if validate_extracted_sqlite_files(copy, sqlite_candidates(members)):
+        return True
+    emit_error("backup", "copied world save failed its SQLite check; not archiving it.")
+    return False
+
+
 def run_archive_command(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     """Execute the tar archive command, log its output, and return the CompletedProcess result."""
     emit_event("backup", f"creating archive with command: {' '.join(cmd)}")
@@ -67,9 +130,10 @@ def run_backup_attempt(
     max_attempts: int,
     retry_delay_seconds: int,
     output: Path,
+    copy: Path,
     cmd: list[str],
 ) -> tuple[int, str] | None:
-    """Run a single backup attempt (pre-save, archive, validate); return (exit_code, reason) or None to retry."""
+    """Run a single backup attempt (pre-save, copy, archive, validate); return (exit_code, reason) or None to retry."""
     if not pre_backup_save():
         return retry_or_finalize(
             attempt,
@@ -79,11 +143,13 @@ def run_backup_attempt(
             "pre-backup save confirmation failed",
         )
 
-    write_backup_metadata()
     try:
+        if not (copy_saved_dir(copy) and copied_saves_valid(copy)):
+            return retry_or_finalize(attempt, max_attempts, retry_delay_seconds, 1, "copying the saves failed")
+        write_backup_metadata(copy)
         result = run_archive_command(cmd)
     finally:
-        remove_backup_metadata()
+        shutil.rmtree(copy, ignore_errors=True)
     if result.returncode != 0:
         emit_error("backup", f"archive command failed with exit code {result.returncode}.")
         return retry_or_finalize(
@@ -131,8 +197,10 @@ def main() -> int:
         return finish_with_result(1, "save directory not found")
 
     output.parent.mkdir(parents=True, exist_ok=True)
+    # Archive a copy: ARK's autosave may write the live saves during the slow compression.
+    copy = output.with_name(output.name + ".saved-copy")
     try:
-        cmd = archive_args(output)
+        cmd = archive_args(output, copy)
     except ValueError as exc:
         emit_error("backup", str(exc))
         return finish_with_result(1, "invalid output path/extension")
@@ -143,7 +211,7 @@ def main() -> int:
         for attempt in range(1, max_attempts + 1):
             if attempt > 1:
                 emit_event("backup", f"retrying backup validation workflow (attempt {attempt}/{max_attempts}).")
-            attempt_result = run_backup_attempt(attempt, max_attempts, retry_delay_seconds, output, cmd)
+            attempt_result = run_backup_attempt(attempt, max_attempts, retry_delay_seconds, output, copy, cmd)
             if attempt_result is None:
                 continue
             exit_code, reason = attempt_result

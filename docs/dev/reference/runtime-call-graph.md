@@ -177,10 +177,11 @@ flowchart TD
     N1 -->|"backup or state failed"| RB0[StartAndWait old image; record rolled_back]
     N2 --> N3[SetImage: LoadProject, MutateService, SaveProject to new tag]
     N3 --> O[StartAndWait: start, wait for ready; start removes unused images]
-    O -->|"ready"| S[record succeeded]
+    O -->|"ready"| S[record succeeded, clear previous_image]
     O -->|"failed"| R[SetImage old tag, Stop, Restore backup, StartAndWait]
     R --> R1[record rolled_back or rollback_failed]
     RB0 --> R2
+    S --> S1[after all instances: RemoveOldImages drops the old image]
     R1 --> R2[CLI: alertFailure webhook; stop, skip remaining instances, exit 1]
 ```
 

@@ -7,9 +7,9 @@ updates.
 ## Prerequisites
 
 - Linux host with about 24 GB RAM
-- About 70 GB free disk for the first build (current and previous image, the
-  SteamCMD cache and the build peak), about 60 GB once the SteamCMD cache
-  exists
+- About 70 GB free disk for the first build (the current image, the image being
+  replaced during an update, the SteamCMD cache and the build peak), about
+  60 GB once the SteamCMD cache exists
 - Docker Engine 28+ with the Compose v2 plugin (`ark-cli` checks
   `docker compose version` at startup), or rootless Podman 5+ with a compose
   provider

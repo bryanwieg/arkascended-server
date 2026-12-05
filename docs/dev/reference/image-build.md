@@ -102,7 +102,7 @@ Steps:
 Image cleanup after start/update (`RemoveOldImages`, `images.go`) first prunes
 ARK's build-cache records as above (anchored on the local files images only),
 before any early return, and reports a failure as an error. It then keeps each
-instance's compose image and its `previous_image`; removes other `ark-server`
+instance's compose image and its `previous_image` (set only during a rollout); removes other `ark-server`
 tags, every `ark-server-files` tag except the current files recipe's for a kept
 image's ARK build (so the tags older `ark-cli` versions left, `:<build-id>` and
 `:latest`, go too), base tags other than the current one, then dangling images
@@ -274,7 +274,8 @@ backup, switches compose to the new tag, starts and waits; on failure it switche
 compose back, restores the backup and starts the old image.
 
 State per instance: `<compose dir>/.ark-manage/state/updates/<instance>.json`
-(`previous_image`; `last_attempt` with `result` = `succeeded`, `rolled_back`,
+(`previous_image`, the rollback image while a rollout runs, cleared once the new
+image is ready; `last_attempt` with `result` = `succeeded`, `rolled_back`,
 `rollback_failed` or `build_failed`). Failures are posted to
 `ARK_UPDATE_WEBHOOK_URL` if set.
 

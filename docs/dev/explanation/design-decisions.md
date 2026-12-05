@@ -229,7 +229,9 @@ notice.
 
 Immutable images make rollback a tag switch: a failed update switches compose
 back to the previous tag and restores the pre-update backup. Image cleanup keeps
-each instance's current and previous image.
+each instance's previous image only until the new one is ready, then removes it.
+*Why:* no command switches back to an older image after a rollout, so keeping
+it only cost a full image of disk (~20 GB); the pre-update backup stays.
 
 SteamCMD runs in its own throwaway container, not in a BuildKit stage. BuildKit evicted its cache mounts (Docker's default
 build-cache limits dropped the SteamCMD install), so delta updates silently

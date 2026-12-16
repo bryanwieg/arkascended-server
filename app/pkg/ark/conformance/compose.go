@@ -260,4 +260,28 @@ func TestComposeService(t *testing.T, svc ark.ComposeService) {
 			t.Fatalf("output not captured: stdout=%q stderr=%q", result.Stdout, result.Stderr)
 		}
 	})
+
+	t.Run("RunOneOffDoesNotPublishServicePorts", func(t *testing.T) {
+		// The running service holds its host port; a one-off container that asked for it too would not start.
+		composeFile := filepath.Join(t.TempDir(), "docker-compose.yaml")
+		content := testComposeContent + "    ports:\n      - \"127.0.0.1:38571:38571/udp\"\n"
+		if err := os.WriteFile(composeFile, []byte(content), 0o644); err != nil {
+			t.Fatalf("write compose file: %v", err)
+		}
+		t.Cleanup(func() {
+			_ = svc.Down(context.Background(), composeFile)
+		})
+		if err := svc.Up(ctx, composeFile, []string{"test-svc"}, ark.UpOptions{}); err != nil {
+			t.Fatalf("Up: %v", err)
+		}
+
+		result, err := svc.RunOneOff(ctx, composeFile, "test-svc", []string{"-c", "true"},
+			ark.RunOptions{Remove: true, NoDeps: true, DisableTTY: true, Entrypoint: "/bin/sh"})
+		if err != nil {
+			t.Fatalf("RunOneOff beside the running service: %v", err)
+		}
+		if result.ExitCode != 0 {
+			t.Fatalf("expected exit code 0, got %d", result.ExitCode)
+		}
+	})
 }

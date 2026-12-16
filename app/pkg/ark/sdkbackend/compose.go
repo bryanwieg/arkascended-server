@@ -428,6 +428,8 @@ func (c *SDKCompose) RunOneOffInteractive(ctx context.Context, composeFile, serv
 // selectRunService narrows the project to the run target (plus its dependencies
 // unless noDeps), as `docker compose run` does. RunOneOffContainer starts every
 // other service in the project it is given as a "dependency".
+// The target's ports are dropped, as `docker compose run` does without --service-ports:
+// RunOneOffContainer publishes them, and the running service already holds them.
 func selectRunService(project *types.Project, service string, noDeps bool) (*types.Project, error) {
 	var opts []types.DependencyOption
 	if noDeps {
@@ -437,6 +439,9 @@ func selectRunService(project *types.Project, service string, noDeps bool) (*typ
 	if err != nil {
 		return nil, fmt.Errorf("select service %s for run: %w", service, err)
 	}
+	target := project.Services[service]
+	target.Ports = nil
+	project.Services[service] = target
 	return project, nil
 }
 

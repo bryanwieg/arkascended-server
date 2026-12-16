@@ -159,8 +159,13 @@ flowchart TD
     D -->|"no"| W[Row: warn, only locally built ark-server images are supported]
     D -->|"yes"| F[CheckLocalUpdate]
     F --> F1[InspectImageVersionInfo: build ID + recipe labels]
-    F1 --> F2[FetchSteamLatestBuildID]
-    F2 --> G{build ID or recipe differs?}
+    F1 --> F2{ARK_STEAM_BUILD_ID set?}
+    F2 -->|"yes, all digits"| G{build ID or recipe differs?}
+    F2 -->|"no"| F3[FetchSteamLatestBuildID: steam-build-id.sh in a SteamCMD container]
+    F3 -->|"ID"| G
+    F2 -->|"yes, not digits"| FX["Row: warn, steam build id check failed; nothing built"]
+    F3 -->|"failed"| FX
+    FX --> P0
     G -->|"no"| H[Row: skip]
     G -->|"yes, not --check"| K[BuildLocalImage once for all pending; failure recorded as build_failed]
     K --> P0[Print plan table]

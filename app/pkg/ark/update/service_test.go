@@ -78,10 +78,8 @@ func TestCheckLocalUpdateDetectsNewBuildID(t *testing.T) {
 		},
 	}
 	s := testService(engine)
-	s.FetchText = func(_ string) (string, error) {
-		return `{"data":{"2430930":{"depots":{"branches":{"public":{"buildid":"200"}}}}}}`, nil
-	}
-	result, err := s.CheckLocalUpdate(context.Background(), "ark-server:latest")
+	t.Setenv(SteamBuildIDEnv, "200")
+	result, err := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:latest")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,8 +104,8 @@ func TestCheckLocalUpdateDetectsRecipeChange(t *testing.T) {
 					return map[string]string{LabelARKBuildID: "200", LabelARKRecipe: tc.recipe}, nil
 				},
 			})
-			s.FetchText = func(string) (string, error) { return steamBuild200, nil }
-			result, err := s.CheckLocalUpdate(context.Background(), "ark-server:200")
+			t.Setenv(SteamBuildIDEnv, "200")
+			result, err := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:200")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -125,37 +123,13 @@ func TestCheckLocalUpdateMissingBuildID(t *testing.T) {
 		},
 	}
 	s := testService(engine)
-	result, _ := s.CheckLocalUpdate(context.Background(), "ark-server:latest")
+	result, _ := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:latest")
 	if !result.CheckFailed || !strings.Contains(result.Message, "build id label missing") {
 		t.Fatalf("expected check failed, got: %+v", result)
 	}
 }
 
-// --- Steam API tests ---
-
-func TestParseSteamLatestBuildID(t *testing.T) {
-	body := `{"data":{"2430930":{"depots":{"branches":{"public":{"buildid":"16491427"}}}}}}`
-	got, err := ParseSteamLatestBuildID(body)
-	if err != nil || got != "16491427" {
-		t.Fatalf("got %q, err=%v", got, err)
-	}
-}
-
-func TestParseSteamLatestBuildIDErrors(t *testing.T) {
-	for _, body := range []string{
-		`{"data":{"999999":{}}}`,
-		`{"data":{"2430930":{"depots":{"branches":{"beta":{}}}}}}`,
-		`{not json`,
-	} {
-		if _, err := ParseSteamLatestBuildID(body); err == nil {
-			t.Errorf("expected error for %q", body)
-		}
-	}
-}
-
 // --- Build tests ---
-
-const steamBuild200 = `{"data":{"2430930":{"depots":{"branches":{"public":{"buildid":"200"}}}}}}`
 
 type buildRig struct {
 	builds []ark.BuildRequest
@@ -171,7 +145,8 @@ type buildRig struct {
 	pullErr   error
 	baseID    string
 	free      int64
-	steam     error
+	// steam fails the SteamCMD lookup container, which otherwise reports build 200.
+	steam error
 	// cache: the build cache; the files build adds its context upload and, when it
 	// succeeds, its ark-files/ record.
 	cache []ark.BuildCacheRecord
@@ -191,6 +166,9 @@ func (r *buildRig) service() *Service {
 			return r.pullErr
 		},
 		BuildImageFn: func(_ context.Context, req ark.BuildRequest) error {
+			if isSteamLookup(req.Context) {
+				return nil
+			}
 			r.builds = append(r.builds, req)
 			_, err := os.Stat(filepath.Join(req.Context, "ark-files"))
 			r.withFiles = append(r.withFiles, err == nil)
@@ -216,6 +194,13 @@ func (r *buildRig) service() *Service {
 			return nil
 		},
 		RunContainerFn: func(_ context.Context, req ark.RunContainerRequest) (int, error) {
+			if isSteamLookup(req.Name) {
+				if r.steam != nil {
+					return -1, r.steam
+				}
+				_, err := fmt.Fprintln(req.Output, "200")
+				return 0, err
+			}
 			r.runs = append(r.runs, req)
 			// download.sh's output: <work>/out/steam-client and layers/0..4.
 			work := strings.TrimSuffix(req.Binds[len(req.Binds)-1], ":/work")
@@ -238,9 +223,14 @@ func (r *buildRig) service() *Service {
 			return r.cache[i].Size, nil
 		},
 	})
-	s.FetchText = func(string) (string, error) { return steamBuild200, r.steam }
 	s.DiskUsage = func(string) (int64, int64, error) { return r.free, r.free, nil }
 	return s
+}
+
+// isSteamLookup tells the build-ID lookup's image build (by its context) and
+// container (by its name) from the build's, so the rig counts only the build's.
+func isSteamLookup(nameOrContext string) bool {
+	return strings.Contains(nameOrContext, "steam-build-id-")
 }
 
 func newBuildRig() *buildRig {
@@ -548,6 +538,7 @@ func TestBuildLocalImageRefusesWithoutWork(t *testing.T) {
 }
 
 func TestBuildLocalImageStage1Failure(t *testing.T) {
+	t.Setenv(SteamBuildIDEnv, "200") // the engine below fails every build, the lookup's too
 	r := newBuildRig()
 	s := r.service()
 	s.engine = &arktest.MockEngine{
@@ -577,6 +568,7 @@ func TestBuildLocalImageReportsDownloadFailureReason(t *testing.T) {
 			if err := os.WriteFile(failure, []byte("stale reason from an earlier run"), 0o644); err != nil {
 				t.Fatal(err)
 			}
+			t.Setenv(SteamBuildIDEnv, "200") // the run below answers only as the download
 			s := newBuildRig().service()
 			s.engine.(*arktest.MockEngine).RunContainerFn = func(context.Context, ark.RunContainerRequest) (int, error) {
 				if tc.writes != "" {

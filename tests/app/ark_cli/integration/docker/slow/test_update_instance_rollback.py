@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from helpers.fakes import steam_api_server
 from helpers.infra import image_label
 
 if TYPE_CHECKING:
@@ -30,7 +29,7 @@ def test_update_instance_rollout_rolls_back_broken_image(
     Scenario:
         An instance is created and started on the real image (pinned to
         ark-server:<real>). A broken image, ark-server:<real+1>-<recipe>, is built from it
-        with an entrypoint that exits at once. The fake Steam API reports
+        with an entrypoint that exits at once. ARK_STEAM_BUILD_ID is set to
         <real+1>, so update instance finds that image already built and rolls
         the instance out to it.
 
@@ -74,16 +73,15 @@ def test_update_instance_rollout_rolls_back_broken_image(
     )
     compose_client.buildx.build(str(build_dir), tags=[broken], load=True)
     try:
-        with steam_api_server(build_id=fake) as steam_url:
-            env = dict(test_env)
-            env["ARK_STEAM_API_URL"] = steam_url
-            update = run_cmd(
-                [str(cli_path), "update", "instance", "--instance", instance, "--rollout"],
-                env=env,
-                cwd=repo_root,
-                capture_output=True,
-                check=False,
-            )
+        env = dict(test_env)
+        env["ARK_STEAM_BUILD_ID"] = fake
+        update = run_cmd(
+            [str(cli_path), "update", "instance", "--instance", instance, "--rollout"],
+            env=env,
+            cwd=repo_root,
+            capture_output=True,
+            check=False,
+        )
         assert update.returncode == 1, f"update must fail, got {update.returncode}:\n{update.stdout}\n{update.stderr}"
         assert f"rolled back to ark-server:{real}" in update.stdout + update.stderr
 

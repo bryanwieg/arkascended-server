@@ -158,15 +158,16 @@ placement and markers, see
 | Directory | Use for |
 |---|---|
 | `native/` | No container runtime needed (argument parsing, help output, port checks) |
-| `docker/fast/` | Compose manipulation, fake API servers, no running ARK server |
+| `docker/fast/` | Compose manipulation, no running ARK server |
 | `docker/slow/` | Real images, real external APIs, full container lifecycle |
 | `podman/fast/`, `podman/slow/` | Re-export the Docker tests under Podman (`from ...docker.fast.test_x import *`) |
 
 A feature that touches Docker images, external APIs or container behavior
 needs slow tests against real infrastructure. For example, `update
-instance` has `docker/fast/test_update_local_check.py`, which uses a fake
-Steam API server. It also has `docker/slow/test_update_local_check.py`,
-which calls the real Steam API and builds a real image.
+instance` has `docker/fast/test_update_local_check.py`, which sets
+`ARK_STEAM_BUILD_ID` instead of asking Steam (the Go update tests do the same).
+It also has `docker/slow/test_update_local_check.py`, which runs the real
+SteamCMD lookup.
 
 Go integration tests that need a real container use the `integration`
 build tag (backend conformance: `app/pkg/ark/conformance/`).

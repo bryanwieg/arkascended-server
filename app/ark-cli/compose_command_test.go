@@ -167,13 +167,11 @@ func TestRunStopUsesComposeStop(t *testing.T) {
 func TestRunStartBuildsWhenMissing(t *testing.T) {
 	// An absolute path keeps the build's .ark-manage state out of the package folder.
 	setEnv(t, "COMPOSE_FILE", t.TempDir()+"/"+composeTestFile)
+	setEnv(t, "ARK_STEAM_BUILD_ID", "16491427")
 
 	built := false
 	var calledUp bool
 	withComposeLifecycleDeps(t, []string{"a"}, func(d *core.AppDeps) {
-		d.HostDeps.FetchText = func(string) (string, error) {
-			return `{"data":{"2430930":{"depots":{"branches":{"public":{"buildid":"16491427"}}}}}}`, nil
-		}
 		d.Runtime.RunCommand = func([]string, ark.CommandOptions) (ark.ExecResult, error) { return ark.ExecResult{}, nil }
 		d.DiskUsageForPath = func(string) (int64, int64, error) { return 100 << 30, 100 << 30, nil }
 		d.Engine = &arktest.MockEngine{

@@ -24,17 +24,17 @@ def test_update_check_local_against_real_steam_api(
     cli_path: Path,
     run_cmd: Callable[..., object],
 ) -> None:
-    """update instance --check queries the real Steam API and produces a valid result.
+    """update instance --check looks up Steam's build with SteamCMD and produces a valid result.
 
-    This test intentionally hits the real Steam API (no fake server) to validate
-    end-to-end integration. The `test_update_check_local_shows_up_to_date` and
+    This test intentionally runs the real SteamCMD lookup (no ARK_STEAM_BUILD_ID) to
+    validate end-to-end integration. The `test_update_check_local_shows_up_to_date` and
     `test_update_check_local_detects_new_build` tests in docker/fast provide
-    deterministic fake-server coverage for the same code paths.
+    deterministic coverage of the same code paths with ARK_STEAM_BUILD_ID set.
 
     Scenario:
         An instance is created with the default local image (ark-server:latest).
-        update instance --check is run without overriding the Steam API URL,
-        so it hits the real steamcmd.net endpoint.
+        update instance --check is run without ARK_STEAM_BUILD_ID, so it runs
+        the SteamCMD lookup container (ark-steam-build-id-*) against Steam.
 
     Expected:
         - The command exits zero (no crash or unhandled error).
@@ -138,13 +138,14 @@ def test_local_image_rebuild_produces_labeled_image(
         An instance is created with the default local image. Leftover
         ark-server-files images are removed. Twice, ark-server:latest is
         relabeled with an old build ID (1), so the CLI sees an update against the
-        real Steam API, its ark-server:<build-id>-<recipe-id> tag is removed, and
+        build the SteamCMD lookup reports, its ark-server:<build-id>-<recipe-id> tag is removed, and
         update instance has to build it. The first run sets ARK_BUILD_NO_CACHE,
         so it downloads ARK with SteamCMD and builds the files image; the second
         does not. The image keeps its ark-server:<version> tag until the build
         replaces it, so a failed build can restore ark-server:latest. The engine
-        is polled every second for ark-steamcmd-build- containers while update
-        instance runs.
+        is polled every second for ark-steamcmd-build- containers (the download;
+        the lookup's ark-steam-build-id- containers that run on every update do
+        not match) while update instance runs.
 
     Expected:
         - Both update instance runs exit zero (the builds succeed).

@@ -5,6 +5,7 @@ package update
 
 import (
 	"ark-cli/internal/core"
+	"ark-cli/internal/testutil"
 	"context"
 	"errors"
 	"os"
@@ -14,6 +15,7 @@ import (
 
 	"pkg/ark"
 	"pkg/ark/arktest"
+	"pkg/ark/update"
 
 	"github.com/compose-spec/compose-go/v2/types"
 )
@@ -26,10 +28,8 @@ func TestEnsureLocalImagesBuildsWhenMissing(t *testing.T) {
 	project := fakeProject(types.Services{"asa1": {Name: "asa1", Image: "ark-server:latest"}})
 	services := []string{"asa1"}
 	built := false
+	testutil.SetEnv(t, update.SteamBuildIDEnv, "16491427")
 	withPatchedAppDeps(t, func(d *core.AppDeps) {
-		d.HostDeps.FetchText = func(string) (string, error) {
-			return `{"data":{"2430930":{"depots":{"branches":{"public":{"buildid":"16491427"}}}}}}`, nil
-		}
 		d.DiskUsageForPath = func(string) (int64, int64, error) { return 100 << 30, 100 << 30, nil }
 		d.Engine = &arktest.MockEngine{
 			// download.sh's output, so the build can move work/out into the context.

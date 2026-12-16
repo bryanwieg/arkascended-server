@@ -5,6 +5,7 @@ package update
 
 import (
 	"ark-cli/internal/core"
+	"ark-cli/internal/testutil"
 	"context"
 	"encoding/json"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"pkg/ark"
 	"pkg/ark/arktest"
 	"pkg/ark/runtime"
+	"pkg/ark/update"
 
 	arkcontainer "ark-container"
 )
@@ -25,26 +27,6 @@ func writeUpdateComposeFixture(t *testing.T, composePath, seed string) {
 	if err := os.WriteFile(composePath, []byte(seed), 0o644); err != nil {
 		t.Fatalf("write compose: %v", err)
 	}
-}
-
-// fakeSteamAPIResponse returns a JSON string mimicking the steamcmd.net API
-// with the given public branch build ID.
-func fakeSteamAPIResponse(buildID string) string {
-	resp := map[string]interface{}{
-		"data": map[string]interface{}{
-			"2430930": map[string]interface{}{
-				"depots": map[string]interface{}{
-					"branches": map[string]interface{}{
-						"public": map[string]interface{}{
-							"buildid": buildID,
-						},
-					},
-				},
-			},
-		},
-	}
-	b, _ := json.Marshal(resp)
-	return string(b)
 }
 
 // fakeImageLabelsJSON returns a JSON string mimicking docker image inspect labels output.
@@ -58,7 +40,7 @@ func fakeImageLabelsJSON(version, buildID string) string {
 }
 
 // withLocalSteamCheck sets up mocked deps for local image update checks.
-// It mocks fetchText for Steam API and engine.ImageLabels for label inspection.
+// ARK_STEAM_BUILD_ID gives Steam's latest build; engine.ImageLabels the image's labels.
 func withLocalSteamCheck(
 	t *testing.T,
 	currentVersion, currentBuildID, latestBuildID string,
@@ -66,13 +48,8 @@ func withLocalSteamCheck(
 	run func(),
 ) {
 	t.Helper()
+	testutil.SetEnv(t, update.SteamBuildIDEnv, latestBuildID)
 	withPatchedAppDeps(t, func(d *core.AppDeps) {
-		d.HostDeps.FetchText = func(url string) (string, error) {
-			if strings.Contains(url, "steamcmd.net") {
-				return fakeSteamAPIResponse(latestBuildID), nil
-			}
-			return "", nil
-		}
 		d.Engine = &arktest.MockEngine{
 			ImageLabelsFn: func(_ context.Context, image string) (map[string]string, error) {
 				return map[string]string{
@@ -249,16 +226,9 @@ func TestRunUpdateRebuildsLocalImageOncePerUniqueImage(t *testing.T) {
 	}, "\n")
 	writeUpdateComposeFixture(t, composePath, seed)
 
-	steamCalls := 0
 	rebuildCalls := 0
+	testutil.SetEnv(t, update.SteamBuildIDEnv, "200")
 	withPatchedAppDeps(t, func(d *core.AppDeps) {
-		d.HostDeps.FetchText = func(url string) (string, error) {
-			if strings.Contains(url, "steamcmd.net") {
-				steamCalls++
-				return fakeSteamAPIResponse("200"), nil
-			}
-			return "", nil
-		}
 		d.DiskUsageForPath = func(string) (int64, int64, error) { return 100 << 30, 100 << 30, nil }
 		d.Engine = &arktest.MockEngine{
 			// download.sh's output, so the build can move work/out into the context.
@@ -292,10 +262,6 @@ func TestRunUpdateRebuildsLocalImageOncePerUniqueImage(t *testing.T) {
 			t.Fatalf("runUpdate: %v", err)
 		}
 	})
-	// One update check shared by both instances, plus one lookup for the build's target build ID.
-	if steamCalls != 2 {
-		t.Fatalf("expected one cached steam check call and one build lookup, got %d", steamCalls)
-	}
 	if rebuildCalls != 4 {
 		t.Fatalf("expected one rebuild (4 image builds: steamcmd, files, stage 1, labels) for shared image, got %d", rebuildCalls)
 	}

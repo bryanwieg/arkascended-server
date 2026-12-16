@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from helpers.fakes import steam_api_server
 from helpers.infra import image_label
 
 if TYPE_CHECKING:
@@ -29,8 +28,8 @@ def test_manage_update_instance_rollout(
         An instance using the local ark-server:latest image is created and
         started. update instance --check is run to confirm the check table
         is printed correctly for a local-mode image. update instance --rollout
-        is then run, which triggers a rolling restart. The fake Steam API
-        reports the image's own build ID, so no rebuild happens. show compose and
+        is then run, which triggers a rolling restart. ARK_STEAM_BUILD_ID is set
+        to the image's own build ID, so no rebuild happens. show compose and
         validate compose are checked afterwards, and check instance confirms
         the server is still healthy.
 
@@ -89,38 +88,37 @@ def test_manage_update_instance_rollout(
     # ARK with SteamCMD to build one).
     current_build_id = image_label(compose_client, "ark-server:latest", "io.ark.server.build_id")
     assert current_build_id.isdigit(), f"ark-server:latest needs a numeric build_id label, got {current_build_id!r}"
-    with steam_api_server(build_id=current_build_id) as steam_url:
-        env = dict(test_env)
-        env["ARK_STEAM_API_URL"] = steam_url
+    env = dict(test_env)
+    env["ARK_STEAM_BUILD_ID"] = current_build_id
 
-        update_check = run_cmd(
-            [
-                str(cli_path),
-                "update",
-                "instance",
-                "--instance",
-                instance,
-                "--check",
-            ],
-            env=env,
-            cwd=repo_root,
-            capture_output=True,
-        )
-        assert "instance | current | target | action | note" in update_check.stdout
-        assert f"{instance} |" in update_check.stdout
+    update_check = run_cmd(
+        [
+            str(cli_path),
+            "update",
+            "instance",
+            "--instance",
+            instance,
+            "--check",
+        ],
+        env=env,
+        cwd=repo_root,
+        capture_output=True,
+    )
+    assert "instance | current | target | action | note" in update_check.stdout
+    assert f"{instance} |" in update_check.stdout
 
-        run_cmd(
-            [
-                str(cli_path),
-                "update",
-                "instance",
-                "--instance",
-                instance,
-                "--rollout",
-            ],
-            env=env,
-            cwd=repo_root,
-        )
+    run_cmd(
+        [
+            str(cli_path),
+            "update",
+            "instance",
+            "--instance",
+            instance,
+            "--rollout",
+        ],
+        env=env,
+        cwd=repo_root,
+    )
 
     show_compose_result = run_cmd(
         [str(cli_path), "show", "compose"],

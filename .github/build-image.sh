@@ -66,10 +66,8 @@ fi
 # stage 1 builds on it with only the recipe in its context.
 work_dir="${ARK_BUILD_WORK_DIR:-$repo_root/.ark-tmp/build-work}"
 ark_files="$context_path/ark-files"
-steam_build_id="$(
-  curl -fsS --max-time 30 https://api.steamcmd.net/v1/info/2430930 |
-    python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["2430930"]["depots"]["branches"]["public"]["buildid"])'
-)"
+# The lookup prints its own failure reason on stderr; the check below then names the step.
+steam_build_id="$(CONTAINER_RUNTIME="$container_runtime" "$repo_root/container/files/build.sh" --build-id)" || true
 if [[ ! "$steam_build_id" =~ ^[0-9]+$ ]]; then
   echo "ERROR: could not read ARK's current build ID from Steam (got '$steam_build_id')." >&2
   exit 1

@@ -245,7 +245,9 @@ on `main` it publishes only the base (see [ci.md](ci.md)).
 CLI never calls it. It tags and labels like the CLI (`:<build-id>-<recipe-id>`,
 `:<version>`, `:latest`, `io.ark.recipe`), taking the recipe ID from
 `go run ./container/cmd/recipe-id`, so it needs Go. The last output line is
-`BASE_IMAGE=<ref>` for CI to publish.
+`BASE_IMAGE=<ref>` for CI to publish. Before the download it takes the build ID
+from `container/files/build.sh --build-id` and passes it on as
+`ARK_STEAM_BUILD_ID`, so a value already set in its environment has no effect.
 
 Knobs (all optional):
 
@@ -267,7 +269,7 @@ Knobs (all optional):
 ## Update check
 
 `update instance` compares the image's `io.ark.server.build_id` label with Steam's
-public build ID (`https://api.steamcmd.net/v1/info/2430930`) and its
+public build ID and its
 `io.ark.recipe` with this binary's recipe ID. Either differing means an update:
 the CLI builds the new image. With `--rollout` it then stops, takes a `pre-update`
 backup, switches compose to the new tag, starts and waits; on failure it switches
@@ -279,13 +281,19 @@ image is ready; `last_attempt` with `result` = `succeeded`, `rolled_back`,
 `rollback_failed` or `build_failed`). Failures are posted to
 `ARK_UPDATE_WEBHOOK_URL` if set.
 
-`.github/update-check.sh` is a standalone host/CI helper for the same check (env
-`IMAGE`, `STEAM_API_URL`; exit 10 = update available). No workflow or CLI code
-calls it.
+The build ID comes from `container/files/steam-build-id.sh`, which the CLI runs
+in an `arkascended-steamcmd` container (`ark-steam-build-id-*`, 5-minute limit).
+It prints only the public branch's build ID, or one reason line and exits 1.
+`container/files/build.sh --build-id` runs the same script on the host. When the
+lookup fails, the instance's row is `warn` with
+`steam build id check failed: <reason>` and nothing is built for it.
 
 ### Update environment variables
 
-- `ARK_STEAM_API_URL`: Steam API endpoint override (integration tests point it at
-  a fake server). Default: the steamcmd.net URL above.
+- `ARK_STEAM_BUILD_ID`: ARK's latest public build ID. Unset: SteamCMD's public
+  build, from the lookup above. Set to all digits: used as the latest build with
+  no lookup (the download still runs SteamCMD). Any other value fails the check
+  with a message naming the variable. `-v` logs the lookup. Integration tests set
+  it.
 - `ARK_UPDATE_WEBHOOK_URL`: webhook for failed updates; must be http(s), else alerts
   are disabled.

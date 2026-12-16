@@ -66,10 +66,11 @@ func planAndApplyImageUpdates(
 
 	d := core.CurrentAppDeps()
 	ctx := core.CurrentAppDeps().Context()
+	stateDir := update.StateDir(composeFile)
 
 	for _, serviceName := range services {
 		svc := project.Services[serviceName]
-		row, err := planImageUpdateForService(ctx, d, serviceName, svc, localChecks)
+		row, err := planImageUpdateForService(d, stateDir, serviceName, svc, localChecks)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -90,7 +91,6 @@ func planAndApplyImageUpdates(
 	}
 	core.Infof("Steam has ARK build %s; %s need(s) a new image. Building it (a download takes 15-25 minutes).\n",
 		pending[0].BuildID, strings.Join(names, ", "))
-	stateDir := update.StateDir(composeFile)
 	built, err := d.UpdateService.BuildLocalImage(ctx, stateDir)
 	if err != nil {
 		for _, u := range pending {
@@ -154,8 +154,8 @@ func alertFailure(instance string, attempt update.UpdateAttempt) {
 }
 
 func planImageUpdateForService(
-	ctx context.Context,
 	d *core.AppDeps,
+	stateDir string,
 	serviceName string,
 	service types.ServiceConfig,
 	localChecks map[string]update.LocalCheckResult,
@@ -179,7 +179,7 @@ func planImageUpdateForService(
 	}
 	check, ok := localChecks[image]
 	if !ok {
-		resolved, err := d.UpdateService.CheckLocalUpdate(ctx, image)
+		resolved, err := d.UpdateService.CheckLocalUpdate(d.Context(), stateDir, image)
 		if err != nil {
 			return update.PlanRow{}, err
 		}

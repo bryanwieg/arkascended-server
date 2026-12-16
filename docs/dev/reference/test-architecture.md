@@ -10,7 +10,7 @@ How to run tests: [Run tests](../how-to/run-tests.md). Log files and diagnostics
 | Unit | `tests/container/unit/` | Python logic of container scripts; no container runtime; `@pytest.mark.unit` |
 | Container integration (fast) | `tests/container/integration/fast/` | Container scripts in short-lived containers; `@pytest.mark.container` (plus `lite` to run on the [lite image](#lite-image-no-ark-server)) |
 | Container integration (slow) | `tests/container/integration/slow/` | Full container lifecycle (start, RCON, backup, restore, stop); `@pytest.mark.container` |
-| CLI integration (fast) | `tests/app/ark_cli/integration/docker/fast/` | CLI output, compose edits, fake API servers, lifecycle on the [lite image](#lite-image-no-ark-server); `@pytest.mark.container` (plus `lite`) |
+| CLI integration (fast) | `tests/app/ark_cli/integration/docker/fast/` | CLI output, compose edits, lifecycle on the [lite image](#lite-image-no-ark-server); `@pytest.mark.container` (plus `lite`) |
 | CLI integration (slow) | `tests/app/ark_cli/integration/docker/slow/` | End-to-end CLI workflows against running servers; `@pytest.mark.container` |
 | CLI integration Podman | `tests/app/ark_cli/integration/podman/{fast,slow}/` | The `docker/` tests re-exported (`import *`) under `ARK_CONTAINER_RUNTIME=podman`; not in `run-tests.py` batches |
 | CLI native | `tests/app/ark_cli/integration/native/` | CLI as a host subprocess, no container runtime; no `container` marker |
@@ -227,7 +227,7 @@ Packages and the commands they register (`app/ark-cli/internal/cmd/registry_entr
 | `schedule/` | `create`, `update`, `enable`, `disable`, `remove`, `show`, `check`, `run`, `validate schedule`; `list schedules` | `overrideSchedulePathsForTest`, `writeScheduleFixture`, `RunBackupFromSchedule` |
 | `scheduler/` | `enable`, `disable`, `run`, `check scheduler` | `executablePath` (static binary fixture), `healthListenAddr` (`127.0.0.1:0`), `MockEngine.RootlessFn`/`ImageExistsFn`/`BuildImageFn`, `MockCompose.UpFn`/`StopFn`/`RemoveFn`, `Runtime.LookPath`/`RunCommand`, `ARK_SCHEDULER_SOCKET` |
 | `show/` | `show instance`, `list instances`, `show compose`, `show volume-paths`, `show backup`, `list backups` | `MockCompose.LoadProjectFn`, `MockEngine.VolumeMountpointFn`, `RunningServiceSnapshot`, `HostDeps.FetchText` |
-| `update/` | `update instance` | `Engine` mock (`ImageLabelsFn`, `ImageExistsFn`), `HostDeps.FetchText`, `DiskUsageForPath`, `RestartStopInstance`/`RestartStartInstance` |
+| `update/` | `update instance` | `Engine` mock (`ImageLabelsFn`, `ImageExistsFn`, `RunContainerFn` for the SteamCMD lookup), `ARK_STEAM_BUILD_ID`, `DiskUsageForPath`, `RestartStopInstance`/`RestartStartInstance` |
 
 ## Environment variables affecting tests
 
@@ -263,7 +263,6 @@ Shared infrastructure in `tests/helpers/`:
 | `compose_cleanup` | Compose file registry; SIGTERM/SIGINT handler runs compose down for registered files |
 | `compose_client` | python-on-whales `DockerClient` factory (`get_docker_client`), container/compose helpers (`container_running`, `compose_exec`, `compose_stop`, `wait_for_container_state`, ...), log watchers, `start_container_instance` |
 | `diagnostics` | `run_cmd`, `run_with_compose_patch`, command logging, failure formatting, `capture_diagnostics`, phase snapshots |
-| `fakes` | `steam_api_server`: fake Steam API HTTP server |
 | `lite_image` | `ensure_lite_image`, `image_for_test`: the [lite image](#lite-image-no-ark-server) for `lite` tests |
 | `framework_logger` | Per-test `framework.log` |
 | `infra` | `wait_for`, `prepare_test_env`, `cleanup_test_env`, `build_container_instance_config`, orphan pruning, lock functions |

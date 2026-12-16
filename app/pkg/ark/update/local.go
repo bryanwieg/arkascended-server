@@ -7,8 +7,8 @@ import (
 	arkcontainer "ark-container"
 )
 
-// CheckLocalUpdate checks a local image for available updates via Steam API.
-func (s *Service) CheckLocalUpdate(ctx context.Context, image string) (LocalCheckResult, error) {
+// CheckLocalUpdate checks a local image for available updates against the latest Steam build.
+func (s *Service) CheckLocalUpdate(ctx context.Context, stateDir, image string) (LocalCheckResult, error) {
 	result := LocalCheckResult{Image: image}
 
 	info, err := s.InspectImageVersionInfo(ctx, image)
@@ -26,10 +26,10 @@ func (s *Service) CheckLocalUpdate(ctx context.Context, image string) (LocalChec
 		return result, nil
 	}
 
-	latestBuildID, err := s.FetchSteamLatestBuildID()
+	latestBuildID, err := s.FetchSteamLatestBuildID(ctx, stateDir)
 	if err != nil {
 		result.CheckFailed = true
-		result.Message = fmt.Sprintf("steam api check failed: %v", err)
+		result.Message = fmt.Sprintf("steam build id check failed: %v", err)
 		return result, nil
 	}
 	result.LatestBuildID = latestBuildID

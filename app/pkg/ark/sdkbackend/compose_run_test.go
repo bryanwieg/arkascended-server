@@ -32,3 +32,20 @@ func TestSelectRunServiceExcludesOtherInstances(t *testing.T) {
 		}
 	}
 }
+
+func TestSelectRunServiceDropsServicePorts(t *testing.T) {
+	project := &types.Project{Services: types.Services{
+		"asa1": {Name: "asa1", Ports: []types.ServicePortConfig{{Target: 8506, Published: "8506", Protocol: "udp"}}},
+	}}
+
+	got, err := selectRunService(project, "asa1", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ports := got.Services["asa1"].Ports; len(ports) != 0 {
+		t.Errorf("one-off service keeps ports %v, want none", ports)
+	}
+	if len(project.Services["asa1"].Ports) != 1 {
+		t.Error("the loaded project's ports changed")
+	}
+}

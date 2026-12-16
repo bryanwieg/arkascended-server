@@ -114,7 +114,6 @@ func FillTestDefaults(d *core.AppDeps, cfg TestDepsConfig) {
 	}
 	if cfg.WireUpdateService && d.UpdateService == nil {
 		us := update.New(d.Engine, d.ComposeService, d.Lifecycle, d.Logger)
-		us.FetchText = d.HostDeps.FetchText
 		us.DiskUsage = d.DiskUsageForPath
 		d.UpdateService = us
 	}

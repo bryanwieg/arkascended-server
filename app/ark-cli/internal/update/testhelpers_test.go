@@ -5,7 +5,6 @@ package update
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"ark-cli/internal/core"
@@ -24,12 +23,7 @@ func captureStdout(t *testing.T, fn func()) string {
 
 func withPatchedAppDeps(t *testing.T, patch func(*core.AppDeps), fn func()) {
 	t.Helper()
-	// Offline unless a test sets its own: local builds look up Steam and Docker Hub.
-	offline := func(d *core.AppDeps) {
-		d.HostDeps.FetchText = func(string) (string, error) { return "", errors.New("offline in tests") }
-		patch(d)
-	}
-	testutil.WithPatchedAppDeps(t, testutil.UpdateOnlyConfig, offline, fn)
+	testutil.WithPatchedAppDeps(t, testutil.UpdateOnlyConfig, patch, fn)
 }
 
 func fakeProject(services types.Services) *ark.ComposeProject {

@@ -44,8 +44,8 @@ func runLocalUpdate(t *testing.T, args []string, startFails bool, extra ...func(
 	writeUpdateComposeFixture(t, composePath, "name: test\nservices:\n  asa1:\n    labels: {ark.port.asa: '27015'}\n    image: ark-server:100\n")
 	var calls []string
 	var runErr error
+	testutil.SetEnv(t, update.SteamBuildIDEnv, "200")
 	withPatchedAppDeps(t, func(d *core.AppDeps) {
-		d.HostDeps.FetchText = func(string) (string, error) { return fakeSteamAPIResponse("200"), nil }
 		d.Engine = &arktest.MockEngine{
 			ImageExistsFn: func(context.Context, string) (bool, error) { return true, nil },
 			ImageLabelsFn: func(_ context.Context, image string) (map[string]string, error) {

@@ -180,6 +180,7 @@ func TestCLIIntegrationStartLocalBuildsWhenMissing(t *testing.T) {
 	tempDir := t.TempDir()
 	composePath := filepath.Join(tempDir, "docker-compose.yaml")
 	setEnv(t, "COMPOSE_FILE", composePath)
+	setEnv(t, "ARK_STEAM_BUILD_ID", "16491427")
 	if err := os.WriteFile(composePath, []byte("services:\n  asa1:\n    labels: {ark.port.asa: '27015'}\n    image: ark-server:latest\n"), 0o644); err != nil {
 		t.Fatalf("write compose: %v", err)
 	}
@@ -187,9 +188,6 @@ func TestCLIIntegrationStartLocalBuildsWhenMissing(t *testing.T) {
 	built := false
 	withPatchedAppDeps(t, func(d *core.AppDeps) {
 		d.Runtime.RunCommand = func([]string, ark.CommandOptions) (ark.ExecResult, error) { return ark.ExecResult{}, nil }
-		d.HostDeps.FetchText = func(string) (string, error) {
-			return `{"data":{"2430930":{"depots":{"branches":{"public":{"buildid":"16491427"}}}}}}`, nil
-		}
 		d.RunningServiceSnapshot = func(_ string) (map[string]struct{}, error) {
 			return map[string]struct{}{"asa1": {}}, nil
 		}

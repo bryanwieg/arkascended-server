@@ -7,7 +7,7 @@ import (
 	arkcontainer "ark-container"
 )
 
-// CheckLocalUpdate checks a local image for available updates via Steam API.
+// CheckLocalUpdate checks a local image for available updates against the latest Steam build.
 func (s *Service) CheckLocalUpdate(ctx context.Context, stateDir, image string) (LocalCheckResult, error) {
 	result := LocalCheckResult{Image: image}
 

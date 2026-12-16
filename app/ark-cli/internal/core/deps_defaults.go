@@ -72,7 +72,6 @@ func FillDefaults(d *AppDeps) {
 	}
 	if d.UpdateService == nil {
 		us := update.New(d.Engine, d.ComposeService, d.Lifecycle, d.Logger)
-		us.FetchText = d.HostDeps.FetchText
 		us.Output = liveStdout{}
 		us.DiskUsage = d.DiskUsageForPath
 		d.UpdateService = us

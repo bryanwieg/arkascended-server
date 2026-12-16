@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from helpers.fakes import steam_api_server
 from helpers.infra import image_label
 
 if TYPE_CHECKING:
@@ -25,9 +24,9 @@ def test_update_check_local_shows_up_to_date(
 
     Scenario:
         An instance is created with the default local image (ark-server:latest).
-        A fake Steam API server is started that returns the same build ID as the
-        local image. update instance --check is run with the Steam API URL
-        overridden to point at the fake server.
+        update instance --check is run with ARK_STEAM_BUILD_ID set to the local
+        image's build ID, so it takes that as Steam's latest build without a
+        SteamCMD lookup.
 
     Expected:
         - The output contains a row for the instance in local mode.
@@ -62,16 +61,15 @@ def test_update_check_local_shows_up_to_date(
     )
     assert current_build_id, "local image must have a build_id label"
 
-    with steam_api_server(build_id=current_build_id) as steam_url:
-        env = dict(test_env)
-        env["ARK_STEAM_API_URL"] = steam_url
+    env = dict(test_env)
+    env["ARK_STEAM_BUILD_ID"] = current_build_id
 
-        check_result = run_cmd(
-            [str(cli_path), "update", "instance", "--instance", instance, "--check"],
-            env=env,
-            cwd=repo_root,
-            capture_output=True,
-        )
+    check_result = run_cmd(
+        [str(cli_path), "update", "instance", "--instance", instance, "--check"],
+        env=env,
+        cwd=repo_root,
+        capture_output=True,
+    )
 
     assert f"{instance} | " in check_result.stdout
     assert "skip" in check_result.stdout or "up to date" in check_result.stdout
@@ -89,9 +87,9 @@ def test_update_check_local_detects_new_build(
     """update instance --check reports update when the Steam build ID differs from local.
 
     Scenario:
-        An instance is created with the default local image. A fake Steam API
-        server is started that returns a different build ID (99999999) from the
-        local image. update instance --check is run.
+        An instance is created with the default local image. update instance
+        --check is run with ARK_STEAM_BUILD_ID set to a build ID (99999999) that
+        differs from the local image's, so no SteamCMD lookup runs.
 
     Expected:
         - The output contains a row for the instance in local mode with action update.
@@ -118,16 +116,15 @@ def test_update_check_local_detects_new_build(
     compose_path = Path(test_env["COMPOSE_FILE"])
     compose_before = compose_path.read_text(encoding="utf-8")
 
-    with steam_api_server(build_id="99999999") as steam_url:
-        env = dict(test_env)
-        env["ARK_STEAM_API_URL"] = steam_url
+    env = dict(test_env)
+    env["ARK_STEAM_BUILD_ID"] = "99999999"
 
-        check_result = run_cmd(
-            [str(cli_path), "update", "instance", "--instance", instance, "--check"],
-            env=env,
-            cwd=repo_root,
-            capture_output=True,
-        )
+    check_result = run_cmd(
+        [str(cli_path), "update", "instance", "--instance", instance, "--check"],
+        env=env,
+        cwd=repo_root,
+        capture_output=True,
+    )
 
     assert f"{instance} | " in check_result.stdout
     assert "update" in check_result.stdout

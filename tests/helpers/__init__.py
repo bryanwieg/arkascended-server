@@ -48,9 +48,6 @@ from helpers.diagnostics import (
     safe_read_tail,
     tail_lines,
 )
-from helpers.fakes import (
-    steam_api_server,
-)
 from helpers.framework_logger import log_framework
 from helpers.infra import (
     build_container_instance_config,
@@ -99,7 +96,6 @@ __all__ = [
     "sanitize_path_component",
     "start_all_streamers",
     "start_container_instance",
-    "steam_api_server",
     "stop_all_streamers",
     "tail_lines",
     "test_node_dir_name",

@@ -3,9 +3,11 @@
 # runs in a throwaway container (download.sh) and writes $WORK_DIR/out
 # (steam-client, layers/0..4). The caller owns out afterwards; it is removed on failure.
 #
-# Usage: ./build.sh
+# Usage: ./build.sh [--build-id]
+#   --build-id            only print Steam's current public ARK build ID, as SteamCMD
+#                         reports it (steam-build-id.sh), and exit
 # Env:
-#   ARK_STEAM_BUILD_ID    build to download; default: Steam's current public build
+#   ARK_STEAM_BUILD_ID    build to download; default: the --build-id lookup
 #   STEAMCMD_DOCKER_OPTS  extra options for the SteamCMD container, e.g.
 #                         "--security-opt seccomp=unconfined" where Docker's default
 #                         seccomp profile blocks SteamCMD (GitHub-hosted runners)
@@ -19,18 +21,13 @@
 #                         files; work/out is rebuilt each run
 set -euo pipefail
 
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --build-id ) ]]; then
+  echo "usage: $0 [--build-id]" >&2
+  exit 2
+fi
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 rt="${CONTAINER_RUNTIME:-docker}"
 work="$(realpath -m "${WORK_DIR:-$root/work}")"
-
-build_id="${ARK_STEAM_BUILD_ID:-$(
-  curl -fsS --max-time 30 https://api.steamcmd.net/v1/info/2430930 |
-    python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["2430930"]["depots"]["branches"]["public"]["buildid"])'
-)}"
-if [[ ! "$build_id" =~ ^[0-9]+$ ]]; then
-  echo "invalid ARK build ID: '$build_id'" >&2
-  exit 1
-fi
 
 # Download files must end up owned by the caller. Rootless engines map container
 # root to the caller; rootful ones need the caller's IDs passed in.
@@ -42,6 +39,23 @@ elif docker info --format '{{.SecurityOptions}}' | grep -q rootless; then
 fi
 
 "$rt" build -q -f "$root/steamcmd.dockerfile" -t arkascended-steamcmd "$root/scripts" >/dev/null
+# shellcheck disable=SC2086 # STEAMCMD_DOCKER_OPTS holds separate options
+lookup_build_id() {
+  "$rt" run --rm ${STEAMCMD_DOCKER_OPTS:-} "${user[@]}" -v "$root:/src:ro" \
+    arkascended-steamcmd bash /src/steam-build-id.sh || exit 1
+}
+if [[ $# -eq 1 ]]; then
+  lookup_build_id
+  exit 0
+fi
+build_id="${ARK_STEAM_BUILD_ID:-}"
+if [[ -z "$build_id" ]]; then
+  build_id="$(lookup_build_id)" || exit 1
+fi
+if [[ ! "$build_id" =~ ^[0-9]+$ ]]; then
+  echo "invalid ARK build ID: '$build_id'" >&2
+  exit 1
+fi
 mkdir -p "$work/cache"
 # A cache from before depotcache was kept: seed it from the last image, which has the
 # installed build's manifest. Without it SteamCMD can only update with the 0x6 fallback.

@@ -9,5 +9,38 @@
 # build-image.sh read only that line, so they never parse VDF.
 set -euo pipefail
 
-# shortcut: fixed build ID without SteamCMD, until the real lookup replaces this mock.
-echo 27425485
+app=2430930
+status=0
+# SteamCMD's own output is kept off stdout: the ID line must be the whole output.
+info="$(steamcmd +login anonymous +app_info_update 1 +app_info_print "$app" +quit 2>&1)" || status=$?
+if ((status != 0)); then
+  echo "SteamCMD app_info_print failed: exit code $status" >&2
+  exit 1
+fi
+
+# The VDF is mixed with SteamCMD's log lines and ANSI codes. Follow the key path from
+# the app's root block: "public" also names each depot's manifests block, and other
+# branches (public_test_realm) have their own buildid.
+build_id="$(
+  printf '%s\n' "$info" | awk -v want="$app/depots/branches/public" '
+    {
+      gsub(/\033\[[0-9;]*[A-Za-z]|\r/, "")
+      sub(/^[ \t]+/, "")
+      sub(/[ \t]+$/, "")
+    }
+    /^"[^"]*"$/ { pending = substr($0, 2, length($0) - 2); next }
+    /^\{$/ { path[++depth] = pending; pending = ""; next }
+    /^\}$/ { if (depth > 0) depth--; next }
+    /^"[^"]*"[ \t]+"[^"]*"$/ {
+      split($0, kv, "\"")
+      at = ""
+      for (i = 1; i <= depth; i++) at = at (i > 1 ? "/" : "") path[i]
+      if (at == want && kv[2] == "buildid") { print kv[4]; exit }
+    }
+  '
+)"
+if [[ ! "$build_id" =~ ^[0-9]+$ ]]; then
+  echo "SteamCMD printed no public build ID for app $app" >&2
+  exit 1
+fi
+echo "$build_id"

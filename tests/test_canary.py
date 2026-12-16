@@ -128,7 +128,6 @@ def test_canary_helpers_package() -> None:
         "safe_read_tail",
         "sanitize_path_component",
         "start_container_instance",
-        "steam_api_server",
         "tail_lines",
         "test_node_dir_name",
         "tests_root",

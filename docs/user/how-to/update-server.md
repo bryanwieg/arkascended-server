@@ -17,6 +17,9 @@ skipped, and the exit code is 1.
 
 The build needs `ARK_BUILD_REQUIRED_FREE_GB` (default 70) GiB free, minus the size of the SteamCMD cache already in `.ark-manage/build/work/cache`.
 
+The latest ARK build ID is SteamCMD's public build, or
+[`ARK_STEAM_BUILD_ID`](../reference/configuration.md) when set.
+
 To update on a schedule, see [Schedule updates](schedule-backups.md#schedule-updates).
 
 ## After an update
@@ -24,5 +27,5 @@ To update on a schedule, see [Schedule updates](schedule-backups.md#schedule-upd
 - `ark-cli check instance --instance my-server` shows `last_update:`.
 - Set `ARK_UPDATE_WEBHOOK_URL` for failure alerts
   ([Configuration variables](../reference/configuration.md)).
-- `ark-cli -v update instance ...` logs Steam API calls, label comparison and
-  build output.
+- `ark-cli -v update instance ...` logs the SteamCMD build ID lookup, label
+  comparison and build output.

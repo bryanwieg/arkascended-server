@@ -13,7 +13,7 @@ updates.
 - Docker Engine 28+ with the Compose v2 plugin (`ark-cli` checks
   `docker compose version` at startup), or rootless Podman 5+ with a compose
   provider
-- Internet access to Steam (`api.steamcmd.net` and the Steam CDN) and `ghcr.io`
+- Internet access to Steam (SteamCMD and the Steam CDN) and `ghcr.io`
   (the ARK-free base image). Without `ghcr.io` the base is built locally, which
   needs GitHub (GE-Proton), Launchpad (deadsnakes PPA), NuGet (XAudio2) and
   Ubuntu mirrors

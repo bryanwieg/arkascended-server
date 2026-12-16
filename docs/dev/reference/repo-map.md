@@ -165,7 +165,7 @@ Commands use `docker-compose.yaml` in the current directory; override with
   default INI; runs server as `ark-user`
 - `container/dockerfile.labels` — labeled variant; adds version/build-id tags
 - `container/files/` — downloads the server files for the files image: `build.sh`, `download.sh`,
-  `steamcmd.dockerfile`, `scripts/installer/` (SteamCMD install
+  `steam-build-id.sh` (public build ID lookup), `steamcmd.dockerfile`, `scripts/installer/` (SteamCMD install
   in a throwaway container, layer split)
 - `container/embed.go` — Go module `arkcontainer` embedding the build recipe
   (`dockerfile`, scripts, `files/`) in the `ark-cli` binary; extracted to
@@ -183,7 +183,7 @@ See [image-build.md](image-build.md).
 - `tests/container/integration/slow/` — require a running ARK server;
   `@pytest.mark.container`; driven through the compose SDK, never `ark-cli`
 - `tests/app/ark_cli/integration/docker/fast/` — CLI tests: compose
-  manipulation, fake API servers; `@pytest.mark.container`
+  manipulation; `@pytest.mark.container`
 - `tests/app/ark_cli/integration/docker/slow/` — CLI tests that require a
   running ARK server; `@pytest.mark.container`; driven through `ark-cli`
 - `tests/app/ark_cli/integration/podman/{fast,slow}/` — Podman re-exports of the
@@ -192,7 +192,7 @@ See [image-build.md](image-build.md).
   container runtime (e.g. port checks)
 - `tests/app/ark_web/integration/fast/` — `ark-web` HTTP endpoint tests
 - `tests/helpers/` — shared test helpers (image build, compose client,
-  artifacts, fakes, web client, lite image); `tests/fixtures/` — test data,
+  artifacts, web client, lite image); `tests/fixtures/` — test data,
   including `lite_image/` (fake ARK server image for `lite` tests)
 - `tests/conftest.py` — root pytest fixtures
 - `tests/test_baseline_framework.py` — canonical test structure reference
@@ -205,9 +205,6 @@ See [image-build.md](image-build.md).
 - `.github/build-image.sh` — build and tag the image (CI, dev, test helpers;
   uses buildx). `ark-cli` builds through the Docker SDK and never calls it.
 - `.github/build-cli.sh` — build the `ark-cli` Go binary
-- `.github/update-check.sh` — standalone helper: compares local image metadata
-  with the Steam API and optionally rebuilds. No workflow uses it; `ark-cli`
-  checks natively.
 - `.github/ci-integration.sh` — integration smoke test (create, start, backup,
   stop, restore); not wired into a workflow
 - `.github/changed.sh` — CI change groups: whether a branch touches a group,

@@ -46,7 +46,7 @@ type BuildResult struct {
 // the server with SteamCMD into stateDir/build/work. An existing image for that
 // build is returned without building.
 func (s *Service) BuildLocalImage(ctx context.Context, stateDir string) (BuildResult, error) {
-	buildID, err := s.FetchSteamLatestBuildID()
+	buildID, err := s.FetchSteamLatestBuildID(ctx, stateDir)
 	if err != nil {
 		return BuildResult{}, fmt.Errorf("Error: cannot read ARK's current build from Steam: %w", err)
 	}
@@ -422,7 +422,7 @@ func (s *Service) ensureServiceImage(ctx context.Context, composeFile, service, 
 	if err != nil || exists {
 		return image, err
 	}
-	steamBuildID, err := s.FetchSteamLatestBuildID()
+	steamBuildID, err := s.FetchSteamLatestBuildID(ctx, StateDir(composeFile))
 	if err != nil || image != LocalImageRef(steamBuildID) {
 		return "", fmt.Errorf("Error: image %s for %s is missing; run: ark-cli update instance --instance %s --rollout", image, service, service)
 	}

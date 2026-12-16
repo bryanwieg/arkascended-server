@@ -1,10 +1,15 @@
 package update
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
 )
+
+// SteamBuildIDEnv names the setting that, when set, is ARK's latest public
+// build ID, so no SteamCMD lookup runs; it must be all digits.
+const SteamBuildIDEnv = "ARK_STEAM_BUILD_ID"
 
 // steamAppInfoResponse is the minimal structure needed to extract the public
 // branch build ID from the steamcmd.net API response for app 2430930.
@@ -19,7 +24,7 @@ type steamAppInfoResponse struct {
 }
 
 // FetchSteamLatestBuildID queries the Steam API for the latest public build ID.
-func (s *Service) FetchSteamLatestBuildID() (string, error) {
+func (s *Service) FetchSteamLatestBuildID(_ context.Context, _ string) (string, error) {
 	if s.FetchText == nil {
 		return "", fmt.Errorf("FetchText not configured")
 	}

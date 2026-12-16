@@ -81,7 +81,7 @@ func TestCheckLocalUpdateDetectsNewBuildID(t *testing.T) {
 	s.FetchText = func(_ string) (string, error) {
 		return `{"data":{"2430930":{"depots":{"branches":{"public":{"buildid":"200"}}}}}}`, nil
 	}
-	result, err := s.CheckLocalUpdate(context.Background(), "ark-server:latest")
+	result, err := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:latest")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestCheckLocalUpdateDetectsRecipeChange(t *testing.T) {
 				},
 			})
 			s.FetchText = func(string) (string, error) { return steamBuild200, nil }
-			result, err := s.CheckLocalUpdate(context.Background(), "ark-server:200")
+			result, err := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:200")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -125,7 +125,7 @@ func TestCheckLocalUpdateMissingBuildID(t *testing.T) {
 		},
 	}
 	s := testService(engine)
-	result, _ := s.CheckLocalUpdate(context.Background(), "ark-server:latest")
+	result, _ := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:latest")
 	if !result.CheckFailed || !strings.Contains(result.Message, "build id label missing") {
 		t.Fatalf("expected check failed, got: %+v", result)
 	}

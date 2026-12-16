@@ -53,6 +53,7 @@ def test_script_prints_only_the_public_build_id(tmp_path, app_info, steamcmd_sta
         capture_output=True,
         text=True,
         timeout=30,
+        check=False,
     )
 
     assert result.returncode == returncode, result.stderr

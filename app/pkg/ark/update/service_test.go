@@ -198,7 +198,7 @@ func (r *buildRig) service() *Service {
 				if r.steam != nil {
 					return -1, r.steam
 				}
-				_, err := fmt.Fprintln(req.Output, "200")
+				_, err := io.WriteString(req.Output, "200\n")
 				return 0, err
 			}
 			r.runs = append(r.runs, req)

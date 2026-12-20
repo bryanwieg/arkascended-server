@@ -241,7 +241,7 @@ func (r *runner) attach(project *ark.ComposeProject) bool {
 	}
 	running := map[string]string{} // container ID to service
 	for _, service := range append(project.ServiceNames(), ark.SchedulerService) {
-		if sc, ok := containers[service]; ok && sc.State == "running" && sc.ID != "" {
+		if sc, ok := containers[service]; ok && sc.State == "running" {
 			running[sc.ID] = service
 		}
 	}

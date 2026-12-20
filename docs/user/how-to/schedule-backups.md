@@ -43,6 +43,13 @@ Before enabling, check two things:
 - `docker-compose.yaml` must be a regular file in that directory, not a link
   to a file elsewhere: the scheduler mounts only the compose directory.
 
+The scheduler also saves each instance's and its own container logs to
+`<compose dir>/logs/<service>/<service>-YYYY-MM-DD.log`, one line
+`<UTC RFC3339Nano timestamp> <stdout|stderr> <text>`. Nothing is captured while
+it is disabled. `ark-cli` also saves a container's log just before it
+recreates or removes it, whether or not the scheduler runs. Files older than
+`ARK_LOG_RETENTION_DAYS` (default 31) are deleted.
+
 To remove the service: `ark-cli disable scheduler`. Schedules stay in
 `docker-compose.yaml` but do not run.
 

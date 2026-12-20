@@ -318,12 +318,15 @@ flowchart TD
     B[ark-cli run scheduler] --> B1[Listen :8099 → health.Handler]
     B --> B2[schedule.Runner.Run: CatchUp, then each minute Step]
     B2 --> B3[due schedule → RunScheduleOnce, one at a time]
+    B --> B10[logcapture.Capture.Run: events, followers, 1 s batches to Store.Append, daily prune]
     B --> B4[health.Monitor.Run: Round at start, then each minute]
     B4 --> B5[LoadProject → per instance: LockHeld? busy : Probe.Check]
     B5 --> B6[Schedules: ScheduleService.Health]
     B6 --> B7[publish: in-memory latest + state/scheduler/health.json]
     B7 --> B8{hung 5 rounds, under 2/h?}
     B8 -->|"yes"| B9[Restart: AcquireInstanceLock no wait → Lifecycle.Stop 2m → Lifecycle.Start]
+
+    E1[d.ComposeService = logcapture.NewFlushingCompose] --> E2[Up, Down, Remove, Create: flush the project's containers first; failure only warns; ark-web not wrapped]
 
     C[ark-cli check scheduler] --> C1[warnImageMismatch]
     C1 --> C2[LoadReport health.json; stale after 5m]

@@ -146,6 +146,16 @@ database):
 | `locks/schedule-<name>.lock` | Prevents concurrent runs of the same schedule |
 | `state/schedules/<name>.last.json` | Last-run time, status and error for `check schedule`, catch-up and health |
 | `state/scheduler/health.json` | Last health report, read by `check scheduler` |
+| `state/log-capture.json` | Last saved log timestamp per container ID, so a restarted capture loses and repeats no line |
+| `locks/log-capture.lock` | One lock for all log files and `state/log-capture.json`, shared by the scheduler and a host ark-cli |
+
+Container logs are saved by the scheduler continuously plus a gap closer in
+ark-cli. The scheduler may be off or recreated, and Docker deletes a container's
+log with the container, so ark-cli flushes a container's log before compose
+recreates or removes it. The `logging:` cap (`driver: local`, `max-size: 50m`,
+`max-file: "3"`) is written only on Docker: Podman has no `local` log driver, so
+under Podman no cap is written and the compose output is unchanged; capture and
+the gap closer work on both.
 
 ## Why kernel file locks
 

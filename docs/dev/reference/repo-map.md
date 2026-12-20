@@ -94,7 +94,10 @@ Commands use `docker-compose.yaml` in the current directory; override with
 - `app/pkg/ark/lifecycle/` — start/stop/down orchestration
 - `app/pkg/ark/backup/` — backup creation, restore, retention, maintenance;
   `lock.go` (per-instance kernel lock)
-- `app/pkg/ark/filelock/` — Linux OFD locks (`TryLock`, `Held`)
+- `app/pkg/ark/filelock/` — Linux OFD locks (`TryLock`, `Held`, `Acquire`)
+- `app/pkg/ark/logcapture/` — container log saving: `capture.go` (event-driven
+  followers, health), `flush.go` (gap closer, flushing compose decorator),
+  `store.go` (daily files, state, lock, prune)
 - `app/pkg/ark/schedule/` — schedule CRUD, cron parsing, state tracking;
   `runner.go` (due runs and catch-up for the scheduler), `health.go`
   (schedule health), `image.go` (builds `ark-scheduler:<hash>` from the

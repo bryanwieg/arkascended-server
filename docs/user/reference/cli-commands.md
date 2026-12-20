@@ -767,6 +767,9 @@ The service it writes:
   (override the gid with `ARK_SCHEDULER_SOCKET_GID`), so the files it writes
   are yours. Rootless Docker and Podman: container root, which is your user.
 - Healthcheck `ark-cli check scheduler`, every minute (start period 3m).
+- `ARK_LOG_RETENTION_DAYS` when set on the host (rerun `enable scheduler` after changing it).
+- Container log saving into `<compose dir>/logs/<service>/` (see [run scheduler](#run-scheduler)).
+- On Docker only, a `logging:` cap (`driver: local`, `max-size: 50m`, `max-file: "3"`) on `ark-scheduler` and on each instance service that has no `logging:` key. An instance gets it at its next recreation. Under rootless Podman no `logging:` key is written.
 
 Do not edit the block by hand; `enable scheduler` replaces it.
 
@@ -791,11 +794,18 @@ each run's `START`/`SUCCESS`/`FAIL` line, `Health: healthy` or
 `Restarting <instance>: <checks>`. No flags; uses `COMPOSE_FILE` or
 `./docker-compose.yaml`.
 
+Also saves the logs of every instance and of the scheduler itself to
+`<compose dir>/logs/<service>/<service>-YYYY-MM-DD.log` (UTC date), one line
+`<RFC3339Nano UTC timestamp> <stdout|stderr> <text>`. Files older than
+`ARK_LOG_RETENTION_DAYS` (default 31) are deleted at start and once a day.
+
 ### check scheduler
 
 Print the scheduler's last health report
 (`<compose dir>/.ark-manage/state/scheduler/health.json`) as a table: one row
-per instance check and per schedule, then recent automatic restarts. Exit 1
+per instance check and per schedule, a `log_capture` row (`ok`, or `fail` with
+the detail; empty for a report stored by an older `ark-cli`), then recent
+automatic restarts. Exit 1
 when the report is missing, older than 5 minutes, or unhealthy. Warns when the
 scheduler's image was not built from this `ark-cli`. The service uses it as
 its Docker healthcheck.

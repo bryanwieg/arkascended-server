@@ -495,3 +495,22 @@ func TestMonitorCancelledRoundChangesNothing(t *testing.T) {
 		t.Fatalf("report file after cancelled rounds: %v", err)
 	}
 }
+
+// TestMonitorLogCaptureFailMakesReportUnhealthy: a failing log capture marks the report fail and unhealthy with
+// its detail, a passing or absent one leaves it ok and healthy.
+func TestMonitorLogCaptureFailMakesReportUnhealthy(t *testing.T) {
+	env, m := newMonitorEnv(t, map[string]*fakeInstance{"asa1": healthy()})
+	r := env.round(m)
+	if r.LogCapture != CheckOK || !r.Healthy {
+		t.Fatalf("no capture: log_capture=%q healthy=%v", r.LogCapture, r.Healthy)
+	}
+	m.LogCapture = func(time.Time) (bool, string) { return false, "asa1 has no follower" }
+	r = env.round(m)
+	if r.LogCapture != CheckFail || r.LogCaptureDetail != "asa1 has no follower" || r.Healthy {
+		t.Fatalf("failing capture: log_capture=%q detail=%q healthy=%v", r.LogCapture, r.LogCaptureDetail, r.Healthy)
+	}
+	m.LogCapture = func(time.Time) (bool, string) { return true, "" }
+	if r = env.round(m); r.LogCapture != CheckOK || !r.Healthy {
+		t.Fatalf("recovered capture: log_capture=%q healthy=%v", r.LogCapture, r.Healthy)
+	}
+}

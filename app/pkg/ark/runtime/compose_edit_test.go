@@ -310,3 +310,22 @@ func TestRemoveVolumeEntryMissingIsNoop(t *testing.T) {
 		t.Fatal("expected compose text unchanged")
 	}
 }
+
+// TestEnsureServiceLoggingCapsOnlyServicesWithoutLogging adds the cap to a listed service without `logging:` at
+// that service's own indentation and leaves an existing `logging:`, a flow-style service and unlisted services alone.
+func TestEnsureServiceLoggingCapsOnlyServicesWithoutLogging(t *testing.T) {
+	const capBlock = "    logging:\n      driver: local\n"
+	in := "services:\n" +
+		"  bare:\n    image: a\n" +
+		"  own:\n    image: b\n    logging:\n      driver: json-file\n" +
+		"  flow: {image: c}\n" +
+		"  other:\n    image: d\n"
+	want := "services:\n" +
+		"  bare:\n    image: a\n    logging:\n      driver: local\n" +
+		"  own:\n    image: b\n    logging:\n      driver: json-file\n" +
+		"  flow: {image: c}\n" +
+		"  other:\n    image: d\n"
+	if got := EnsureServiceLogging(in, []string{"bare", "own", "flow", "missing"}, capBlock); got != want {
+		t.Fatalf("EnsureServiceLogging =\n%s\nwant\n%s", got, want)
+	}
+}

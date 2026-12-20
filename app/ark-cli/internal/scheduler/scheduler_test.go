@@ -232,3 +232,18 @@ func TestUntilNextMinute(t *testing.T) {
 		}
 	}
 }
+
+// TestNewCaptureRetentionDays reads ARK_LOG_RETENTION_DAYS: a positive integer is used, anything else keeps 31.
+func TestNewCaptureRetentionDays(t *testing.T) {
+	for _, tc := range []struct {
+		env  string
+		want int
+	}{{"", 31}, {"7", 7}, {"0", 31}, {"-3", 31}, {"abc", 31}} {
+		t.Run(tc.env, func(t *testing.T) {
+			testutil.SetEnv(t, "ARK_LOG_RETENTION_DAYS", tc.env)
+			if got := newCapture(&core.AppDeps{}, "dc.yaml", func(string, ...any) {}).RetentionDays; got != tc.want {
+				t.Fatalf("RetentionDays = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}

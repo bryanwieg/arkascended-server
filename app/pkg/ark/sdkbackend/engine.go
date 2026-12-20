@@ -134,19 +134,18 @@ func (e *SDKEngine) RemoveContainer(ctx context.Context, container string) error
 
 func (e *SDKEngine) ContainerLogs(ctx context.Context, container string, opts ark.LogOptions) (io.ReadCloser, error) {
 	e.logger.Debug("ContainerLogs", "container", container, "tail", opts.Tail, "follow", opts.Follow)
-	sdkOpts := dockerclient.ContainerLogsOptions{
-		ShowStdout: true,
-		ShowStderr: true,
-		Follow:     opts.Follow,
-		Timestamps: opts.Timestamps,
-	}
+	sdkOpts := dockerclient.ContainerLogsOptions{ShowStdout: true, ShowStderr: true, Follow: opts.Follow, Timestamps: opts.Timestamps || opts.SplitLines}
 	if opts.Tail > 0 {
 		sdkOpts.Tail = fmt.Sprintf("%d", opts.Tail)
 	}
 	if opts.Since != nil {
 		sdkOpts.Since = opts.Since.UTC().Format("2006-01-02T15:04:05Z")
 	}
-	return e.cli.ContainerLogs(ctx, container, sdkOpts)
+	logs, err := e.cli.ContainerLogs(ctx, container, sdkOpts)
+	if err == nil && opts.SplitLines {
+		logs = splitLines(container, logs)
+	}
+	return logs, err
 }
 
 func (e *SDKEngine) ImageExists(ctx context.Context, image string) (bool, error) {

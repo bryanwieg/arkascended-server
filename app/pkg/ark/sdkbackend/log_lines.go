@@ -12,7 +12,7 @@ import (
 
 // splitLines demultiplexes a stdcopy-framed log stream of a container whose
 // frames start with the daemon timestamp and returns it as
-// `<RFC3339Nano UTC> <stdout|stderr> <text>\n` lines. Closing the result
+// `<RFC3339Nano UTC, nine fraction digits> <stdout|stderr> <text>\n` lines. Closing the result
 // closes src.
 func splitLines(container string, src io.ReadCloser) io.ReadCloser {
 	pr, pw := io.Pipe()
@@ -88,6 +88,10 @@ func (l *lineTagger) emit(line string) error {
 	if err != nil {
 		return fmt.Errorf("log line of container %s has no timestamp: %w", l.container, err)
 	}
-	_, err = io.WriteString(l.dst, ts.UTC().Format(time.RFC3339Nano)+" "+l.stream+" "+text+"\n")
+	_, err = io.WriteString(l.dst, ts.UTC().Format(lineStampLayout)+" "+l.stream+" "+text+"\n")
 	return err
 }
+
+// lineStampLayout is RFC3339Nano with all nine fraction digits kept, so the
+// timestamps of saved lines sort and compare as plain text.
+const lineStampLayout = "2006-01-02T15:04:05.000000000Z07:00"

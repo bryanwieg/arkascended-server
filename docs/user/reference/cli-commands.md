@@ -796,7 +796,7 @@ each run's `START`/`SUCCESS`/`FAIL` line, `Health: healthy` or
 
 Also saves the logs of every instance and of the scheduler itself to
 `<compose dir>/logs/<service>/<service>-YYYY-MM-DD.log` (UTC date), one line
-`<RFC3339Nano UTC timestamp> <stdout|stderr> <text>`. Files older than
+`<UTC timestamp, RFC3339 with nine fraction digits> <stdout|stderr> <text>`. Files older than
 `ARK_LOG_RETENTION_DAYS` (default 31) are deleted at start and once a day.
 
 ### check scheduler

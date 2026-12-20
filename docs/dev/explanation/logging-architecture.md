@@ -168,7 +168,7 @@ itself goes to a file and `GET /health`, not to the log.
 Separate from the `core.Infof` channels, `logcapture` keeps container output.
 The scheduler follows each instance and itself, and writes
 `<compose dir>/logs/<service>/<service>-YYYY-MM-DD.log`, one line
-`<RFC3339Nano UTC timestamp> <stdout|stderr> <text>`; the daily file is chosen
+`<UTC timestamp, RFC3339 with nine fraction digits> <stdout|stderr> <text>`; the daily file is chosen
 by the UTC date of the line's timestamp. The resume state
 `.ark-manage/state/log-capture.json` holds the last saved timestamp per
 container ID. All writes to the files and the state happen under the kernel

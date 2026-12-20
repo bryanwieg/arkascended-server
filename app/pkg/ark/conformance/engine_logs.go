@@ -70,6 +70,9 @@ func testSplitLogs(t *testing.T, engine ark.ContainerEngine) {
 			if _, err := time.Parse(time.RFC3339Nano, parts[0]); err != nil {
 				t.Fatalf("line %q: bad timestamp: %v", line, err)
 			}
+			if len(parts[0]) != len("2006-01-02T15:04:05.000000000Z") {
+				t.Fatalf("line %q: timestamp is not fixed-width with nine fraction digits", line)
+			}
 			gotOut = gotOut || (parts[1] == "stdout" && parts[2] == "out-line")
 			gotErr = gotErr || (parts[1] == "stderr" && parts[2] == "err-line")
 		}

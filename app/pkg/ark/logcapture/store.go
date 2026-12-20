@@ -279,27 +279,21 @@ func (s *Store) load() (map[string]savedState, error) {
 	return state, nil
 }
 
-// save replaces the state file atomically through a temporary file in its
-// directory.
+// save replaces the state file atomically (temp file + rename); the lock
+// keeps writers off the shared temp name.
 func (s *Store) save(state map[string]savedState) error {
 	data, err := json.MarshalIndent(state, "", "  ")
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(s.stateFile)
-	if err := os.MkdirAll(dir, 0o775); err != nil {
+	if err := os.MkdirAll(filepath.Dir(s.stateFile), 0o775); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".log-capture-*.json")
-	if err != nil {
+	tmp := s.stateFile + ".tmp"
+	if err := os.WriteFile(tmp, append(data, '\n'), 0o664); err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
-	_, werr := tmp.Write(append(data, '\n'))
-	if err := errors.Join(werr, tmp.Chmod(0o664), tmp.Close()); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), s.stateFile)
+	return os.Rename(tmp, s.stateFile)
 }
 
 // record keeps the outcome of a write for Status and returns err.

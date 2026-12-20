@@ -29,7 +29,16 @@ type ContainerEngine interface {
 	RemoveContainer(ctx context.Context, container string) error
 
 	// ContainerLogs returns a reader for the container's combined stdout/stderr.
+	// With opts.SplitLines the stream is demultiplexed into one
+	// "<RFC3339Nano UTC> <stdout|stderr> <text>" line per log line, oldest
+	// first. opts.Since is a lower bound at whole-second precision, so lines
+	// up to a second before it may come back.
 	ContainerLogs(ctx context.Context, container string, opts LogOptions) (io.ReadCloser, error)
+
+	// ContainerEvents streams container events of the containers carrying all
+	// the given labels until ctx ends; a stream failure arrives on the error
+	// channel.
+	ContainerEvents(ctx context.Context, labels map[string]string) (<-chan ContainerEvent, <-chan error)
 
 	// Image operations
 

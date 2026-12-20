@@ -19,6 +19,7 @@ type MockEngine struct {
 	InspectStateFn          func(ctx context.Context, container string) (ark.ContainerState, error)
 	RemoveContainerFn       func(ctx context.Context, container string) error
 	ContainerLogsFn         func(ctx context.Context, container string, opts ark.LogOptions) (io.ReadCloser, error)
+	ContainerEventsFn       func(ctx context.Context, labels map[string]string) (<-chan ark.ContainerEvent, <-chan error)
 	ImageExistsFn           func(ctx context.Context, image string) (bool, error)
 	ImageLabelsFn           func(ctx context.Context, image string) (map[string]string, error)
 	PullImageFn             func(ctx context.Context, ref string) error
@@ -58,6 +59,18 @@ func (m *MockEngine) ContainerLogs(ctx context.Context, container string, opts a
 		return m.ContainerLogsFn(ctx, container, opts)
 	}
 	return io.NopCloser(strings.NewReader("")), nil
+}
+
+// ContainerEvents returns closed channels unless mocked.
+func (m *MockEngine) ContainerEvents(ctx context.Context, labels map[string]string) (<-chan ark.ContainerEvent, <-chan error) {
+	if m.ContainerEventsFn != nil {
+		return m.ContainerEventsFn(ctx, labels)
+	}
+	events := make(chan ark.ContainerEvent)
+	errs := make(chan error)
+	close(events)
+	close(errs)
+	return events, errs
 }
 
 // PullImage fails unless mocked, so tests that don't mock it take the local-build path.

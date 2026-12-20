@@ -747,7 +747,7 @@ next to it, or a restart by the scheduler recreates the instance with other
 values. The compose file must not interpolate a variable the scheduler service
 sets itself: `HOME`, `TMPDIR`, `TZ`, `DOCKER_HOST`, `COMPOSE_FILE`,
 `COMPOSE_PROJECT_NAME`, `ARK_CONTAINER_RUNTIME`, `ARK_BACKUP_DIR`,
-`ARK_UPDATE_WEBHOOK_URL`. Inside the
+`ARK_LOG_RETENTION_DAYS`, `ARK_UPDATE_WEBHOOK_URL`. Inside the
 scheduler those resolve to its own values, whatever `.env` says.
 
 The service it writes:

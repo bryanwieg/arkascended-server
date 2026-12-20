@@ -43,20 +43,11 @@ func AcquireInstanceLock(lockDir, instance string, timeout time.Duration) (func(
 		return nil, err
 	}
 	lockPath := instanceLockPath(lockDir, instance)
-	deadline := time.Now().Add(timeout)
-	for {
-		release, held, err := filelock.TryLock(lockPath)
-		if err != nil {
-			return nil, err
-		}
-		if !held {
-			return release, nil
-		}
-		if timeout == 0 || time.Now().After(deadline) {
-			return nil, lockHeldError{fmt.Sprintf("Error: backup lock is held for %s: %s", instance, lockPath)}
-		}
-		time.Sleep(2 * time.Second)
+	release, err := filelock.Acquire(lockPath, timeout, 2*time.Second)
+	if errors.Is(err, filelock.ErrHeld) {
+		return nil, lockHeldError{fmt.Sprintf("Error: backup lock is held for %s: %s", instance, lockPath)}
 	}
+	return release, err
 }
 
 // WithInstanceLock runs fn while holding the instance lock.

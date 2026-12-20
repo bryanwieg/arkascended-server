@@ -240,21 +240,15 @@ func (s *Store) withLock(fn func() error) error {
 	if err := s.createLockFile(); err != nil {
 		return err
 	}
-	deadline := time.Now().Add(lockWait)
-	for {
-		release, held, err := filelock.TryLock(s.lockFile)
-		if err != nil {
-			return fmt.Errorf("log capture lock %s: %w", s.lockFile, err)
-		}
-		if !held {
-			defer release()
-			return fn()
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("log capture lock is held: %s", s.lockFile)
-		}
-		time.Sleep(lockRetry)
+	release, err := filelock.Acquire(s.lockFile, lockWait, lockRetry)
+	if errors.Is(err, filelock.ErrHeld) {
+		return fmt.Errorf("log capture lock is held: %s", s.lockFile)
 	}
+	if err != nil {
+		return fmt.Errorf("log capture lock %s: %w", s.lockFile, err)
+	}
+	defer release()
+	return fn()
 }
 
 // createLockFile creates the lock file group-writable, because filelock

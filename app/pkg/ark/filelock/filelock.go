@@ -5,12 +5,32 @@ package filelock
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"time"
 
 	"golang.org/x/sys/unix"
 )
+
+// ErrHeld marks a lock that another holder kept for the whole timeout.
+var ErrHeld = errors.New("lock held")
+
+// Acquire takes the lock on path, retrying TryLock every interval until
+// timeout has passed (0 = one try). Still held → an error wrapping ErrHeld.
+func Acquire(path string, timeout, interval time.Duration) (release func(), err error) {
+	deadline := time.Now().Add(timeout)
+	for {
+		release, held, err := TryLock(path)
+		if err != nil || !held {
+			return release, err
+		}
+		if timeout == 0 || time.Now().After(deadline) {
+			return nil, fmt.Errorf("%w: %s", ErrHeld, path)
+		}
+		time.Sleep(interval)
+	}
+}
 
 // TryLock opens path (created 0o644, never removed) and takes a whole-file
 // write lock without waiting. held is true when another open file description

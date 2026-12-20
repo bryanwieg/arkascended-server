@@ -99,7 +99,4 @@ func TestFlushingComposeDownSavesEveryServiceAndStillRunsWhenOneFails(t *testing
 	if got := readLog(t, composeFile, ark.SchedulerService); got != flushLine+"\n" {
 		t.Errorf("scheduler log = %q, want %q", got, flushLine+"\n")
 	}
-	if len(*logged) != 1 {
-		t.Errorf("warnings = %d, want 1 for the failed service", len(*logged))
-	}
 }

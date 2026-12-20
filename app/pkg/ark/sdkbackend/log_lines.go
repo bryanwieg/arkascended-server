@@ -50,11 +50,19 @@ type lineTagger struct {
 }
 
 func (l *lineTagger) Write(p []byte) (int, error) {
+	n := len(p)
+	if len(l.pending) > 0 {
+		// The daemon splits a line over 16 KiB into frames that each start with
+		// their own timestamp; the line keeps its first fragment's timestamp.
+		if i := bytes.IndexByte(p, ' '); i >= 0 {
+			p = p[i+1:]
+		}
+	}
 	l.pending = append(l.pending, p...)
 	for {
 		i := bytes.IndexByte(l.pending, '\n')
 		if i < 0 {
-			return len(p), nil
+			return n, nil
 		}
 		line := string(l.pending[:i])
 		l.pending = l.pending[i+1:]

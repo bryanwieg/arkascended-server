@@ -47,6 +47,7 @@ func withSchedulerDeps(t *testing.T, ctx context.Context, svc *schedule.Service,
 		d.ScheduleService = svc
 		d.ComposeService = arktest.NewMemoryCompose(testutil.FakeProject(testutil.EmptyServices("asa1")))
 		d.RunBackupFromSchedule = backup
+		d.Engine = &arktest.MockEngine{} // closed event channels: the log capture only waits until ctx ends
 	}, fn)
 	return file
 }

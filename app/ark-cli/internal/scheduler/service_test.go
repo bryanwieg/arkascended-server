@@ -27,7 +27,7 @@ import (
 // clearSchedulerEnv unsets every variable DetectServiceSettings reads.
 func clearSchedulerEnv(t *testing.T) {
 	t.Helper()
-	for _, k := range []string{"DOCKER_HOST", "TZ", "ARK_BACKUP_DIR", "COMPOSE_PROJECT_NAME", "XDG_RUNTIME_DIR", "ARK_SCHEDULER_SOCKET", "ARK_SCHEDULER_SOCKET_GID", "ARK_UPDATE_WEBHOOK_URL"} {
+	for _, k := range []string{"DOCKER_HOST", "TZ", "ARK_BACKUP_DIR", "COMPOSE_PROJECT_NAME", "XDG_RUNTIME_DIR", "ARK_SCHEDULER_SOCKET", "ARK_SCHEDULER_SOCKET_GID", "ARK_UPDATE_WEBHOOK_URL", "ARK_LOG_RETENTION_DAYS"} {
 		testutil.SetEnv(t, k, "")
 	}
 }

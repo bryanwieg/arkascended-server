@@ -160,7 +160,7 @@ func publishedHealthPort(project *ark.ComposeProject) int {
 }
 
 // writeSchedulerService replaces any ark-scheduler block in s.ComposeFile with the rendered one and, on Docker,
-// adds the log cap to the project's instances that have no `logging:` key, in the same checked write.
+// adds the log cap to the project's instances that have no logging, in the same checked write.
 func writeSchedulerService(d *core.AppDeps, project *ark.ComposeProject, s ServiceSettings) error {
 	block, err := runtime.ExtractServiceBlock(RenderService(s))
 	if err != nil {
@@ -173,9 +173,21 @@ func writeSchedulerService(d *core.AppDeps, project *ark.ComposeProject, s Servi
 	without, _ := runtime.RemoveServiceBlock(string(text), ark.SchedulerService)
 	capped := without
 	if s.Runtime == string(runtime.RuntimeDocker) {
-		capped = runtime.EnsureServiceLogging(without, project.ServiceNames(), compose.LoggingCap)
+		capped = runtime.EnsureServiceLogging(without, uncappedInstances(project), compose.LoggingCap)
 	}
 	return replaceComposeChecked(d, s.ComposeFile, runtime.InsertService(capped, block), true)
+}
+
+// uncappedInstances returns the instances whose loaded service has no logging; the loaded project resolves
+// logging a service gets through a merge key or extends, which its own text does not show.
+func uncappedInstances(project *ark.ComposeProject) []string {
+	var names []string
+	for _, name := range project.ServiceNames() {
+		if project.Project.Services[name].Logging == nil {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // replaceComposeChecked writes text over composeFile only when it loads and has (or lacks) the scheduler as

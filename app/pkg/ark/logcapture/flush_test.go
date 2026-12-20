@@ -92,11 +92,21 @@ func TestFlushingComposeDownSavesEveryServiceAndStillRunsWhenOneFails(t *testing
 		}
 		return io.NopCloser(strings.NewReader(flushLine + "\n")), nil
 	}
+	downRan := false
+	compose.DownFn = func(context.Context, string) error { downRan = true; return nil }
 	svc := NewFlushingCompose(compose, engine, func(f string, a ...any) { *logged = append(*logged, f) })
 
-	_ = svc.Down(context.Background(), composeFile)
+	if err := svc.Down(context.Background(), composeFile); err != nil {
+		t.Fatalf("Down: %v", err)
+	}
 
+	if !downRan {
+		t.Error("inner Down did not run after a failed flush")
+	}
 	if got := readLog(t, composeFile, ark.SchedulerService); got != flushLine+"\n" {
 		t.Errorf("scheduler log = %q, want %q", got, flushLine+"\n")
+	}
+	if len(*logged) != 1 {
+		t.Errorf("warnings = %d (%q), want 1 for the failed service", len(*logged), *logged)
 	}
 }

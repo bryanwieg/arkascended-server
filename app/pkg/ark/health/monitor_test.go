@@ -308,7 +308,7 @@ func TestMonitorEmptyCollectionsSerialize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"restarts":[]`, `"schedule_details":{}`, `"schedules":{}`} {
+	for _, want := range []string{`"restarts":[]`, `"schedule_details":{}`, `"schedules":{}`, `"log_capture":"ok"`} {
 		if !strings.Contains(string(data), want) {
 			t.Fatalf("report %s lacks %s", data, want)
 		}
@@ -421,7 +421,8 @@ func TestMonitorReportGolden(t *testing.T) {
       "time": "2026-11-21T12:04:00Z",
       "reason": "rcon"
     }
-  ]
+  ],
+  "log_capture": "ok"
 }`
 	if string(got) != want {
 		t.Fatalf("report JSON =\n%s\nwant\n%s", got, want)

@@ -43,13 +43,15 @@ var InstanceChecks = []string{"container", "ready", "rcon", "udp"}
 // Report is the serialized health (file, HTTP, check scheduler --json). Maps keep it addressable by
 // Gatus JSON paths: [BODY].instances.<name>.checks.rcon.
 type Report struct {
-	Time            time.Time                 `json:"time"`
-	Healthy         bool                      `json:"healthy"`
-	Error           string                    `json:"error,omitempty"` // compose project could not be loaded/listed
-	Instances       map[string]InstanceReport `json:"instances"`
-	Schedules       map[string]string         `json:"schedules"`        // name → "ok" | "fail"
-	ScheduleDetails map[string]string         `json:"schedule_details"` // always present, {} when empty
-	Restarts        []RestartRecord           `json:"restarts"`         // last hour; always present, [] when empty (Gatus len())
+	Time             time.Time                 `json:"time"`
+	Healthy          bool                      `json:"healthy"`
+	Error            string                    `json:"error,omitempty"` // compose project could not be loaded/listed
+	Instances        map[string]InstanceReport `json:"instances"`
+	Schedules        map[string]string         `json:"schedules"`        // name → "ok" | "fail"
+	ScheduleDetails  map[string]string         `json:"schedule_details"` // always present, {} when empty
+	Restarts         []RestartRecord           `json:"restarts"`         // last hour; always present, [] when empty (Gatus len())
+	LogCapture       string                    `json:"log_capture"`      // "ok" | "fail"
+	LogCaptureDetail string                    `json:"log_capture_detail,omitempty"`
 }
 
 // InstanceReport is one instance's entry in a Report.
@@ -79,6 +81,7 @@ type Monitor struct {
 	HealthPath  string
 	Now         func() time.Time
 	Logf        func(format string, args ...any)
+	LogCapture  func(now time.Time) (ok bool, detail string) // nil reports ok
 
 	mu        sync.Mutex
 	latest    Report
@@ -223,6 +226,12 @@ func (m *Monitor) buildReport(now time.Time, healths []InstanceHealth, err error
 			report.ScheduleDetails[s.Name] = s.Detail
 		}
 	}
+	report.LogCapture = CheckOK
+	if m.LogCapture != nil {
+		if ok, detail := m.LogCapture(now); !ok {
+			report.LogCapture, report.LogCaptureDetail = CheckFail, detail
+		}
+	}
 	report.Healthy = len(problems(report)) == 0
 	return report
 }
@@ -271,6 +280,9 @@ func problems(r Report) []problem {
 		if r.Schedules[name] != CheckOK {
 			out = append(out, problem{"schedule " + name, r.ScheduleDetails[name]})
 		}
+	}
+	if r.LogCapture == CheckFail {
+		out = append(out, problem{"log_capture", r.LogCaptureDetail})
 	}
 	return out
 }

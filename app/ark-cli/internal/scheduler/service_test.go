@@ -218,6 +218,11 @@ const rootfulGolden = `services:
       timeout: 30s
       retries: 1
       start_period: 3m
+    logging:
+      driver: local
+      options:
+        max-size: 50m
+        max-file: "3"
     labels:
       ark.role: scheduler
 `

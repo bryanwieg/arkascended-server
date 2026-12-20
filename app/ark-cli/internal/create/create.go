@@ -254,6 +254,7 @@ func RunCreate(d *core.AppDeps, args []string) error {
 		RCONHostPort:   settings.rconHostPort,
 		TZ:             settings.tz,
 		Image:          settings.image,
+		LoggingCap:     d.Runtime.ContainerRuntime == runtime.RuntimeDocker,
 	}
 	rendered := compose.RenderTemplate(composeSettings)
 	updated, err := mergeCreateServiceIntoCompose(composeText, rendered, settings)

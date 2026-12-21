@@ -19,7 +19,8 @@ container, image or volume) and `ErrConflict` (in use).
 | `InspectState` | Runtime state of a container (`Running`, `Restarting`, `ExitCode`, `StartedAt`). `ErrNotFound` if missing |
 | `RunContainer` | Run a `RunContainerRequest` to completion (binds, user, env), stream output, return the exit code; always removes the container and first removes a leftover one of the same name. `ErrNotFound` if the image is missing; on cancel stops it and wraps `ctx.Err()` |
 | `RemoveContainer` | Force-remove a container. `ErrNotFound` if missing |
-| `ContainerLogs` | Reader for combined stdout/stderr |
+| `ContainerLogs` | Reader for combined stdout/stderr; `LogOptions.SplitLines` gives one entry per line with daemon timestamps forced on |
+| `ContainerEvents` | `ContainerEvents(ctx, labels)` returns an events channel and an error channel for containers carrying all the labels; cancelling ctx closes both without an error |
 | `ImageExists` | Whether an image exists locally |
 | `ImageLabels` | OCI labels of an image. `ErrNotFound` if missing |
 | `PullImage` | Pull a reference anonymously; returns errors reported during the pull |
@@ -46,7 +47,7 @@ container, image or volume) and `ErrConflict` (in use).
 |-------|---------|
 | Project | `LoadProject`, `SaveProject` |
 | Lifecycle | `Up`, `Stop`, `Kill`, `Down`, `Remove`, `Create` |
-| Status | `RunningServices`, `ExitedServices`, `AllServices`, `ServiceContainers` (container name and state per service) |
+| Status | `RunningServices`, `ExitedServices`, `AllServices`, `ServiceContainers` (container ID, name and state per service: `ServiceContainer.ID`) |
 | Exec | `Exec`, `ExecInteractive`, `RunOneOff`, `RunOneOffDetached`, `RunOneOffInteractive` |
 | Logs | `Logs` |
 | Copy | `CopyFromService` |

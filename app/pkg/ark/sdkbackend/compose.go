@@ -567,7 +567,7 @@ func (c *SDKCompose) ServiceContainers(ctx context.Context, composeFile string) 
 		if ct.Service == "" {
 			continue
 		}
-		result[ct.Service] = ark.ServiceContainer{Name: ct.Name, State: strings.ToLower(string(ct.State))}
+		result[ct.Service] = ark.ServiceContainer{Name: ct.Name, State: strings.ToLower(string(ct.State)), ID: ct.ID}
 	}
 	return result, nil
 }

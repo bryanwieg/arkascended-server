@@ -163,6 +163,19 @@ monitor logs its `Health: ...` line only when the set of failing checks
 changes, so a steady state does not add a line a minute. The health report
 itself goes to a file and `GET /health`, not to the log.
 
+## Saved container logs
+
+Separate from the `core.Infof` channels, `logcapture` keeps container output.
+The scheduler follows each instance and itself, and writes
+`<compose dir>/logs/<service>/<service>-YYYY-MM-DD.log`, one line
+`<UTC timestamp, RFC3339 with nine fraction digits> <stdout|stderr> <text>`; the daily file is chosen
+by the UTC date of the line's timestamp. The resume state
+`.ark-manage/state/log-capture.json` holds the last saved timestamp per
+container ID. All writes to the files and the state happen under the kernel
+lock `.ark-manage/locks/log-capture.lock` (a write waits up to 10 s). The gap
+closer, `logcapture.NewFlushingCompose`, saves the same way just before ark-cli
+recreates or removes containers.
+
 ## JSON output contract
 
 Each command with a structured result has a struct in

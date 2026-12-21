@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"pkg/ark/host"
+	"pkg/ark/logcapture"
 	"pkg/ark/runtime"
 	"pkg/ark/sdkbackend"
 
@@ -102,7 +103,7 @@ func (c *CLI) Run(args []string) error {
 			return
 		}
 		core.CurrentAppDeps().Engine = sdkEng
-		core.CurrentAppDeps().ComposeService = sdkComp
+		core.CurrentAppDeps().ComposeService = logcapture.NewFlushingCompose(sdkComp, sdkEng, core.Warnf)
 		verboseLogf("[runtime] backend: sdk\n")
 
 		// Validate daemon version via SDK.

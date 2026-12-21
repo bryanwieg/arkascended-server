@@ -118,6 +118,7 @@ without it. See [restore-backup.md](../how-to/restore-backup.md).
 | `TZ` | `UTC` | Scheduler time zone when the instance whose name sorts first sets no `TZ` (read by `enable scheduler`). |
 | `XDG_RUNTIME_DIR` | `/run/user/<uid>` | Locates the rootless Podman socket (`$XDG_RUNTIME_DIR/podman/podman.sock`). |
 | `ARK_START_WAIT_TIMEOUT` | `5m` | Default for `start --wait-timeout`; Go duration (e.g. `10m`). Invalid or non-positive values are ignored. |
+| `ARK_LOG_RETENTION_DAYS` | `31` | Days the scheduler keeps saved container logs in `<compose dir>/logs/<service>/`; older daily files are deleted once a day and at scheduler start. `enable scheduler` copies it into the scheduler when set (rerun it after changing it). A value that is not a positive integer warns and uses 31. |
 | `ARK_BACKUP_DIR` | `<compose dir>/backups` | Backup root; archives go in `<root>/<instance>/`. Set it before `enable scheduler`, which passes it to the scheduler and mounts it. |
 | `ARK_TMP_DIR` | `./.ark-tmp/` (CWD) | Temporary directory for CLI operations. |
 | `RCON_HOST`, `RCON_PORT` | unset | When set, passed into the container for `save instance`, overriding the container values. |

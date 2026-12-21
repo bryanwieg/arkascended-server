@@ -69,6 +69,7 @@ func sampleReport(healthy bool) health.Report {
 		Schedules:       map[string]string{"nightly-asa1": health.CheckOK},
 		ScheduleDetails: map[string]string{},
 		Restarts:        restarts,
+		LogCapture:      health.CheckOK,
 	}
 }
 
@@ -145,7 +146,7 @@ func TestCheckSchedulerJSON(t *testing.T) {
 		t.Fatalf("not JSON: %v\n%s", err, out)
 	}
 	keys := slices.Sorted(maps.Keys(got))
-	if want := []string{"healthy", "instances", "restarts", "schedule_details", "schedules", "time"}; !slices.Equal(keys, want) {
+	if want := []string{"healthy", "instances", "log_capture", "restarts", "schedule_details", "schedules", "time"}; !slices.Equal(keys, want) {
 		t.Fatalf("keys = %v, want %v", keys, want)
 	}
 	if rcon := got["instances"].(map[string]any)["asa1"].(map[string]any)["checks"].(map[string]any)["rcon"]; rcon != "ok" {

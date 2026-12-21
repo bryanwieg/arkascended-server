@@ -200,7 +200,12 @@ The report (`health.Report`) uses maps so Gatus JSON paths address each value
 (`[BODY].instances.<name>.checks.rcon`); check values are `ok`, `fail`,
 `skipped`; `restarts` holds the last hour's automatic restarts and is always an
 array. `healthy` is false when any check or schedule fails or the compose
-project could not be read (`error`). Shape and Gatus example:
+project could not be read (`error`). `log_capture` (`ok`|`fail`, always present)
+and `log_capture_detail` (omitted when empty) report log saving: `fail` when a
+running in-scope container has had no log follower for over 2 minutes or a log
+write failed; a quiet log is not a failure. The health line is
+`Health: unhealthy: log_capture: <detail>`; a stored report without the key is
+not unhealthy. Shape and Gatus example:
 [Schedule automatic backups](../../user/how-to/schedule-backups.md#monitoring).
 
 | Consumer | Source | Unhealthy when |

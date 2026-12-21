@@ -65,6 +65,7 @@ func printReport(r health.Report) {
 	for _, name := range slices.Sorted(maps.Keys(r.Schedules)) {
 		rows = append(rows, []string{"-", "-", name, r.Schedules[name], r.ScheduleDetails[name]})
 	}
+	rows = append(rows, []string{"-", "-", "log_capture", r.LogCapture, r.LogCaptureDetail})
 	core.PrintTable(rows)
 	if r.Error != "" {
 		core.Infof("Compose error: %s\n", r.Error)

@@ -39,7 +39,9 @@ container-internal scripts.
 
 The optional `ark-scheduler` compose service is the same CLI run in a
 container (`run scheduler`) with the engine socket mounted: it runs
-schedules and the health monitor and serves `/health`. See
+schedules and the health monitor, saves container logs under `logs/<service>/`
+(`logcapture`) and serves `/health`. ark-cli also saves a container's log
+before compose recreates or removes it (the gap closer). See
 [health-checks.md](health-checks.md).
 
 ### Container script boundary

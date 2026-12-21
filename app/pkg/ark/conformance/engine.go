@@ -251,27 +251,7 @@ func TestContainerEngine(t *testing.T, engine ark.ContainerEngine) {
 		}
 	})
 
-	t.Run("ContainerLogs/basic", func(t *testing.T) {
-		// Create and start a container that produces output.
-		pullAlpine(t)
-		id := createAndStartContainer(t, "echo hello-conformance")
-		CleanupContainer(t, engine, id)
-
-		// Wait briefly for container to finish.
-		waitForExit(t, id)
-
-		reader, err := engine.ContainerLogs(ctx, id, ark.LogOptions{Tail: 10})
-		if err != nil {
-			t.Fatalf("ContainerLogs: %v", err)
-		}
-		defer reader.Close()
-		buf := make([]byte, 4096)
-		n, _ := reader.Read(buf)
-		output := string(buf[:n])
-		if !strings.Contains(output, "hello-conformance") {
-			t.Fatalf("expected logs to contain 'hello-conformance', got: %q", output)
-		}
-	})
+	testEngineLogsAndEvents(t, engine)
 
 	t.Run("ImageTags_and_RemoveImage", func(t *testing.T) {
 		pullAlpine(t)

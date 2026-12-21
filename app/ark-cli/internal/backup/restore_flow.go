@@ -145,6 +145,7 @@ func scaffoldComposeService(composeFile, instance, mapName, adminPassword, serve
 		RCONHostPort:   rconPort,
 		TZ:             "America/New_York",
 		Image:          "ark-server:latest",
+		LoggingCap:     core.CurrentAppDeps().Runtime.ContainerRuntime == runtime.RuntimeDocker,
 	}
 	rendered := compose.RenderTemplate(settings)
 	updated, err := mergeCreateServiceIntoCompose(composeStr, rendered, instance)

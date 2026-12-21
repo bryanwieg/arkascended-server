@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 
@@ -20,6 +22,7 @@ import (
 	"pkg/ark/health"
 	"pkg/ark/host"
 	"pkg/ark/lifecycle"
+	"pkg/ark/logcapture"
 	"pkg/ark/schedule"
 	"pkg/ark/update"
 )
@@ -27,6 +30,9 @@ import (
 // RestartStopTimeout bounds a monitor restart's stop: an empty healthy server stops in ~30 s; a hung one is
 // SIGKILLed by the engine instead of running the 5-minute player countdown (design 13).
 const RestartStopTimeout = 2 * time.Minute
+
+// defaultLogRetentionDays is the log retention when ARK_LOG_RETENTION_DAYS is unset or not a positive integer.
+const defaultLogRetentionDays = 31
 
 // healthListenAddr is where the health endpoint listens; tests use 127.0.0.1:0.
 var healthListenAddr = fmt.Sprintf(":%d", HealthContainerPort)
@@ -65,16 +71,13 @@ func RunRunScheduler(d *core.AppDeps, args []string) error {
 		Logf: logf,
 	}
 	monitor := newMonitor(d, composeFile, time.Now(), logf)
+	capture := newCapture(d, composeFile, logf)
+	monitor.LogCapture = capture.Health
 	srv := &http.Server{Handler: health.Handler(monitor.Latest, time.Now), ReadHeaderTimeout: 5 * time.Second}
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(ln); cancel() }()
 
-	var wg sync.WaitGroup
-	ticker := time.NewTicker(time.Minute) // the monitor needs no alignment
-	defer ticker.Stop()
-	wg.Go(func() { runner.Run(ctx, minuteTicks(ctx)) })
-	wg.Go(func() { monitor.Run(ctx, ticker.C) })
-	wg.Wait()
+	runLoops(ctx, monitor, func(ctx context.Context) { runner.Run(ctx, minuteTicks(ctx)) }, capture.Run)
 
 	shutdownCtx, stop := context.WithTimeout(d.Ctx, 5*time.Second)
 	defer stop()
@@ -84,6 +87,32 @@ func RunRunScheduler(d *core.AppDeps, args []string) error {
 	}
 	core.Infoln("Scheduler stopped")
 	return nil
+}
+
+// runLoops runs the health monitor and loops until ctx ends, and waits for all of them.
+func runLoops(ctx context.Context, monitor *health.Monitor, loops ...func(context.Context)) {
+	var wg sync.WaitGroup
+	ticker := time.NewTicker(time.Minute) // the monitor needs no alignment
+	defer ticker.Stop()
+	wg.Go(func() { monitor.Run(ctx, ticker.C) })
+	for _, loop := range loops {
+		wg.Go(func() { loop(ctx) })
+	}
+	wg.Wait()
+}
+
+// newCapture builds the log capture of composeFile's project, keeping daily files ARK_LOG_RETENTION_DAYS days.
+func newCapture(d *core.AppDeps, composeFile string, logf func(string, ...any)) *logcapture.Capture {
+	days := defaultLogRetentionDays
+	if v := os.Getenv("ARK_LOG_RETENTION_DAYS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n <= 0 {
+			core.Warnf("Warning: ARK_LOG_RETENTION_DAYS=%q is not a positive integer; keeping logs %d days\n", v, defaultLogRetentionDays)
+		} else {
+			days = n
+		}
+	}
+	return &logcapture.Capture{Engine: d.Engine, Compose: d.ComposeService, ComposeFile: composeFile, RetentionDays: days, Now: time.Now, Logf: logf}
 }
 
 // minuteTicks ticks just after each wall-clock minute starts, so a schedule due at hh:mm runs then; a

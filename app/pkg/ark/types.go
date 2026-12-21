@@ -96,6 +96,16 @@ type ContainerState struct {
 type ServiceContainer struct {
 	Name  string // container name
 	State string // compose ps state, lower case: running, restarting, exited, created, paused, dead
+	ID    string // full container ID
+}
+
+// ContainerEvent is one container event from ContainerEngine.ContainerEvents.
+type ContainerEvent struct {
+	ID     string // full container ID
+	Name   string // container name
+	Action string // engine action, e.g. start, die, destroy
+	Labels map[string]string
+	Time   time.Time
 }
 
 // ExecResult captures the output and exit code of a command executed inside a
@@ -112,6 +122,7 @@ type LogOptions struct {
 	Since      *time.Time
 	Follow     bool
 	Timestamps bool
+	SplitLines bool // see ContainerEngine.ContainerLogs
 }
 
 // BuildRequest describes an image build.

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"syscall"
 
+	"ark-cli/internal/compose"
 	"ark-cli/internal/core"
 
 	"pkg/ark"
@@ -29,6 +30,8 @@ type ServiceSettings struct {
 	ProjectName string // COMPOSE_PROJECT_NAME when set, else "" (the directory name then matches the host's)
 	HealthPort  int    // host port published for the health endpoint (container port 8099); 0 = not published
 	WebhookURL  string // ARK_UPDATE_WEBHOOK_URL when set, else ""
+	// LogRetentionDays is ARK_LOG_RETENTION_DAYS when set, else "" (the scheduler's default applies).
+	LogRetentionDays string
 }
 
 // HealthContainerPort is the scheduler's health endpoint port inside the container.
@@ -62,6 +65,8 @@ func DetectServiceSettings(d *core.AppDeps, composeFile string, project *ark.Com
 		ProjectName: os.Getenv("COMPOSE_PROJECT_NAME"),
 		HealthPort:  HealthContainerPort,
 		WebhookURL:  os.Getenv("ARK_UPDATE_WEBHOOK_URL"),
+
+		LogRetentionDays: os.Getenv("ARK_LOG_RETENTION_DAYS"),
 	}, nil
 }
 
@@ -165,24 +170,7 @@ func RenderService(s ServiceSettings) string {
 	line(`    security_opt: ["label=disable"]`)
 	line("    working_dir: %s", q(s.ComposeDir))
 	line("    environment:")
-	env := []string{
-		"TZ=" + s.TZ,
-		"DOCKER_HOST=unix:///var/run/docker.sock",
-		"ARK_CONTAINER_RUNTIME=" + s.Runtime,
-		"HOME=" + filepath.Join(s.ComposeDir, ".ark-manage"),
-		"TMPDIR=" + filepath.Join(s.ComposeDir, ".ark-tmp"),
-		"COMPOSE_FILE=" + s.ComposeFile,
-	}
-	if s.ProjectName != "" {
-		env = append(env, "COMPOSE_PROJECT_NAME="+s.ProjectName)
-	}
-	if s.BackupDir != "" {
-		env = append(env, "ARK_BACKUP_DIR="+s.BackupDir)
-	}
-	if s.WebhookURL != "" { // $$ keeps compose from interpolating a $ in the URL
-		env = append(env, "ARK_UPDATE_WEBHOOK_URL="+strings.ReplaceAll(s.WebhookURL, "$", "$$"))
-	}
-	for _, e := range env {
+	for _, e := range serviceEnv(s) {
 		line("      - %s", q(e))
 	}
 	line("    volumes:")
@@ -201,9 +189,37 @@ func RenderService(s ServiceSettings) string {
 	line("      timeout: 30s")
 	line("      retries: 1")
 	line("      start_period: 3m")
+	if s.Runtime == string(runtime.RuntimeDocker) {
+		b.WriteString(compose.LoggingCap)
+	}
 	line("    labels:")
 	line("      %s: %s", ark.RoleLabel, ark.SchedulerRole)
 	return b.String()
+}
+
+// serviceEnv returns the scheduler service's environment entries; optional ones only when set.
+func serviceEnv(s ServiceSettings) []string {
+	env := []string{
+		"TZ=" + s.TZ,
+		"DOCKER_HOST=unix:///var/run/docker.sock",
+		"ARK_CONTAINER_RUNTIME=" + s.Runtime,
+		"HOME=" + filepath.Join(s.ComposeDir, ".ark-manage"),
+		"TMPDIR=" + filepath.Join(s.ComposeDir, ".ark-tmp"),
+		"COMPOSE_FILE=" + s.ComposeFile,
+	}
+	if s.ProjectName != "" {
+		env = append(env, "COMPOSE_PROJECT_NAME="+s.ProjectName)
+	}
+	if s.BackupDir != "" {
+		env = append(env, "ARK_BACKUP_DIR="+s.BackupDir)
+	}
+	if s.WebhookURL != "" { // $$ keeps compose from interpolating a $ in the URL
+		env = append(env, "ARK_UPDATE_WEBHOOK_URL="+strings.ReplaceAll(s.WebhookURL, "$", "$$"))
+	}
+	if s.LogRetentionDays != "" {
+		env = append(env, "ARK_LOG_RETENTION_DAYS="+s.LogRetentionDays)
+	}
+	return env
 }
 
 // insideDir reports whether path is dir or below it (the compose dir mount already covers it).

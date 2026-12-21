@@ -47,6 +47,7 @@ func withSchedulerDeps(t *testing.T, ctx context.Context, svc *schedule.Service,
 		d.ScheduleService = svc
 		d.ComposeService = arktest.NewMemoryCompose(testutil.FakeProject(testutil.EmptyServices("asa1")))
 		d.RunBackupFromSchedule = backup
+		d.Engine = &arktest.MockEngine{} // closed event channels: the log capture only waits until ctx ends
 	}, fn)
 	return file
 }
@@ -229,5 +230,20 @@ func TestUntilNextMinute(t *testing.T) {
 		if got := untilNextMinute(tc.now); got != tc.want {
 			t.Errorf("untilNextMinute(%s) = %s, want %s", tc.now.Format("15:04:05.000"), got, tc.want)
 		}
+	}
+}
+
+// TestNewCaptureRetentionDays reads ARK_LOG_RETENTION_DAYS: a positive integer is used, anything else keeps 31.
+func TestNewCaptureRetentionDays(t *testing.T) {
+	for _, tc := range []struct {
+		env  string
+		want int
+	}{{"", 31}, {"7", 7}, {"0", 31}, {"-3", 31}, {"abc", 31}} {
+		t.Run(tc.env, func(t *testing.T) {
+			testutil.SetEnv(t, "ARK_LOG_RETENTION_DAYS", tc.env)
+			if got := newCapture(&core.AppDeps{}, "dc.yaml", func(string, ...any) {}).RetentionDays; got != tc.want {
+				t.Fatalf("RetentionDays = %d, want %d", got, tc.want)
+			}
+		})
 	}
 }

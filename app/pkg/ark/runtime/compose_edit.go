@@ -288,6 +288,48 @@ func EnsureVolumeEntry(composeText, volumeName string) string {
 	return doc.String()
 }
 
+// EnsureServiceLogging adds block, a snippet holding one `logging:` key, to each named service that has no
+// `logging:` key, at that service's indentation. Names not in services, and services that are not block
+// mappings, are skipped; a parse error returns composeText.
+func EnsureServiceLogging(composeText string, services []string, block string) string {
+	doc, err := ParseComposeDoc(composeText)
+	if err != nil {
+		return composeText
+	}
+	node, ok := doc.MapNode("services")
+	if !ok {
+		return composeText
+	}
+	for _, name := range services {
+		if err := addServiceLogging(node, name, block); err != nil {
+			return composeText
+		}
+	}
+	return doc.String()
+}
+
+// addServiceLogging appends a fresh parse of block to the named service unless it already has `logging:`.
+func addServiceLogging(services ast.MapNode, name, block string) error {
+	service, _ := MapValueForKey(services, name)
+	if service == nil {
+		return nil
+	}
+	mapping, err := EnsureMappingNode(service)
+	if err != nil || mapping.IsFlowStyle {
+		return nil //nolint:nilerr // an empty or flow-style service: appending a block entry would not print as YAML
+	}
+	if existing, _ := MapValueForKey(mapping, "logging"); existing != nil {
+		return nil
+	}
+	value, err := ParseSnippetMappingValue(block, "logging")
+	if err != nil {
+		return err
+	}
+	value.AddColumn(mapping.Values[0].Key.GetToken().Position.Column - value.Key.GetToken().Position.Column)
+	mapping.Values = append(mapping.Values, value)
+	return nil
+}
+
 // EnsureServiceAbsent errors if the compose YAML already has the service.
 func EnsureServiceAbsent(composeText, instance string) error {
 	doc, err := ParseComposeDoc(composeText)

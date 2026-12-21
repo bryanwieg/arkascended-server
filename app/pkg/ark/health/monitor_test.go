@@ -308,7 +308,7 @@ func TestMonitorEmptyCollectionsSerialize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"restarts":[]`, `"schedule_details":{}`, `"schedules":{}`} {
+	for _, want := range []string{`"restarts":[]`, `"schedule_details":{}`, `"schedules":{}`, `"log_capture":"ok"`} {
 		if !strings.Contains(string(data), want) {
 			t.Fatalf("report %s lacks %s", data, want)
 		}
@@ -421,7 +421,8 @@ func TestMonitorReportGolden(t *testing.T) {
       "time": "2026-11-21T12:04:00Z",
       "reason": "rcon"
     }
-  ]
+  ],
+  "log_capture": "ok"
 }`
 	if string(got) != want {
 		t.Fatalf("report JSON =\n%s\nwant\n%s", got, want)
@@ -492,5 +493,24 @@ func TestMonitorCancelledRoundChangesNothing(t *testing.T) {
 	}
 	if _, err := LoadReport(m.HealthPath); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("report file after cancelled rounds: %v", err)
+	}
+}
+
+// TestMonitorLogCaptureFailMakesReportUnhealthy: a failing log capture marks the report fail and unhealthy with
+// its detail, a passing or absent one leaves it ok and healthy.
+func TestMonitorLogCaptureFailMakesReportUnhealthy(t *testing.T) {
+	env, m := newMonitorEnv(t, map[string]*fakeInstance{"asa1": healthy()})
+	r := env.round(m)
+	if r.LogCapture != CheckOK || !r.Healthy {
+		t.Fatalf("no capture: log_capture=%q healthy=%v", r.LogCapture, r.Healthy)
+	}
+	m.LogCapture = func(time.Time) (bool, string) { return false, "asa1 has no follower" }
+	r = env.round(m)
+	if r.LogCapture != CheckFail || r.LogCaptureDetail != "asa1 has no follower" || r.Healthy {
+		t.Fatalf("failing capture: log_capture=%q detail=%q healthy=%v", r.LogCapture, r.LogCaptureDetail, r.Healthy)
+	}
+	m.LogCapture = func(time.Time) (bool, string) { return true, "" }
+	if r = env.round(m); r.LogCapture != CheckOK || !r.Healthy {
+		t.Fatalf("recovered capture: log_capture=%q healthy=%v", r.LogCapture, r.Healthy)
 	}
 }

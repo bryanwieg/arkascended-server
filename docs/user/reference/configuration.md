@@ -73,9 +73,9 @@ SIGTERM and SIGKILL to the server process group if it is still running.
 | `SAVE_MAX_RETRIES` | `2` | `saveworld` confirmation attempts. |
 | `SAVE_RETRY_DELAY_SECONDS` | `3` | Delay between attempts. |
 | `SAVE_CONFIRM_TIMEOUT_SECONDS` | `20` | Per-attempt wait for a `World Save Complete` line written after the request. Earlier markers never count. Raise for large worlds. |
-| `STOP_CHECK_TIMEOUT_SECONDS` | `60` | Wait for the server log to close after `DoExit`. |
+| `STOP_CHECK_TIMEOUT_SECONDS` | `90` | Wait for the server log to close after `DoExit`. ARK often takes about a minute to exit after its final save. |
 | `STOP_CHECK_INTERVAL_SECONDS` | `5` | Poll interval for that wait. |
-| `GRACEFUL_STOP_SCRIPT_TIMEOUT_SECONDS` | `120` | Limit for the whole stop script. `SHUTDOWN_WARNING_MINUTES` is added on top. |
+| `GRACEFUL_STOP_SCRIPT_TIMEOUT_SECONDS` | `140` | Limit for the whole stop script. `SHUTDOWN_WARNING_MINUTES` is added on top. |
 | `GRACEFUL_STOP_WAIT_SECONDS` | `15` | After a successful stop script, max wait for the process to exit before SIGTERM. |
 | `FORCE_TERM_WAIT_SECONDS` | `20` | Wait after SIGTERM before SIGKILL. |
 | `FORCE_STOP_POLL_SECONDS` | `1` | Poll interval for the two waits above and the server monitor loop. |

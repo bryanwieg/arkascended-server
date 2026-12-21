@@ -347,7 +347,7 @@ def _load_server_config() -> dict:
     """Read all runtime settings from environment variables."""
     return {
         # The stop script sleeps through the player warning before saving, so the warning must not eat its budget.
-        "graceful_stop_script_timeout": env_int("GRACEFUL_STOP_SCRIPT_TIMEOUT_SECONDS", 120)
+        "graceful_stop_script_timeout": env_int("GRACEFUL_STOP_SCRIPT_TIMEOUT_SECONDS", 140)
         + shutdown_warning_minutes() * 60,
         "graceful_stop_wait": env_int("GRACEFUL_STOP_WAIT_SECONDS", 15),
         "force_term_wait": env_int("FORCE_TERM_WAIT_SECONDS", 20),

@@ -138,6 +138,17 @@ type RunJSON struct {
 	UptimeSeconds       *int64  `json:"uptime_seconds"`
 }
 
+// LoginJSON is one player session in the list logins report.
+type LoginJSON struct {
+	Instance        string  `json:"instance"`
+	PlayerID        string  `json:"player_id"`
+	Name            string  `json:"name"`
+	Join            string  `json:"join"`
+	Leave           *string `json:"leave"`
+	DurationSeconds int64   `json:"duration_seconds"`
+	ClosedByRunEnd  bool    `json:"closed_by_run_end"`
+}
+
 // IniKeyLineJSON is one line of an INI key in `get ini --json`.
 type IniKeyLineJSON struct {
 	Line   int    `json:"line"`

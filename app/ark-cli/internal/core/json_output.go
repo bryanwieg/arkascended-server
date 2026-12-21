@@ -126,6 +126,18 @@ type InstancePlayersJSON struct {
 	Error    string       `json:"error,omitempty"`
 }
 
+// RunJSON is one server run in the list runs report.
+type RunJSON struct {
+	Instance            string  `json:"instance"`
+	Start               *string `json:"start"`
+	StartedAfterSeconds *int64  `json:"started_after_seconds"`
+	ReadyAfterSeconds   *int64  `json:"ready_after_seconds"`
+	End                 *string `json:"end"`
+	EndKind             string  `json:"end_kind"`
+	StopReason          *string `json:"stop_reason"`
+	UptimeSeconds       *int64  `json:"uptime_seconds"`
+}
+
 // IniKeyLineJSON is one line of an INI key in `get ini --json`.
 type IniKeyLineJSON struct {
 	Line   int    `json:"line"`

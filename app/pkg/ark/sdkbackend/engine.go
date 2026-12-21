@@ -44,11 +44,8 @@ func NewSDKEngineWithSocket(logger *slog.Logger, socketPath string) (*SDKEngine,
 	return newSDKEngine(logger, socketPath)
 }
 
-// newSDKEngine is the internal implementation of NewSDKEngine and NewSDKEngineWithSocket.
 func newSDKEngine(logger *slog.Logger, socketPath string) (*SDKEngine, error) {
-	// Build options list.
-	var opts []dockerclient.Opt
-	opts = append(opts, dockerclient.FromEnv)
+	opts := []dockerclient.Opt{dockerclient.FromEnv}
 	if socketPath != "" {
 		opts = append(opts, dockerclient.WithHost(socketPath))
 	}
@@ -142,7 +139,10 @@ func (e *SDKEngine) ContainerLogs(ctx context.Context, container string, opts ar
 		sdkOpts.Since = opts.Since.UTC().Format("2006-01-02T15:04:05Z")
 	}
 	logs, err := e.cli.ContainerLogs(ctx, container, sdkOpts)
-	if err == nil && opts.SplitLines {
+	switch {
+	case errdefs.IsNotFound(err):
+		return nil, fmt.Errorf("container %q: %w", container, ark.ErrNotFound)
+	case err == nil && opts.SplitLines:
 		logs = splitLines(container, logs)
 	}
 	return logs, err

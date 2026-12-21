@@ -4,6 +4,7 @@ package conformance
 
 import (
 	"context"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -19,6 +20,15 @@ import (
 func testEngineLogsAndEvents(t *testing.T, engine ark.ContainerEngine) {
 	testBasicLogs(t, engine)
 	testSplitLogs(t, engine)
+	t.Run("ContainerLogs/missing_returns_ErrNotFound", func(t *testing.T) {
+		logs, err := engine.ContainerLogs(t.Context(), "ark-conformance-nonexistent-container", ark.LogOptions{SplitLines: true})
+		if logs != nil {
+			defer logs.Close()
+		}
+		if !errors.Is(err, ark.ErrNotFound) {
+			t.Fatalf("expected ErrNotFound, got: %v", err)
+		}
+	})
 	testLabelledStart(t, engine)
 }
 

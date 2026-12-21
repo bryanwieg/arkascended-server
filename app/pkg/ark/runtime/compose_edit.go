@@ -316,7 +316,7 @@ func addServiceLogging(services ast.MapNode, name, block string) error {
 	}
 	mapping, err := EnsureMappingNode(service)
 	if err != nil || mapping.IsFlowStyle {
-		return nil // an empty or flow-style service: appending a block entry would not print as YAML
+		return nil //nolint:nilerr // an empty or flow-style service: appending a block entry would not print as YAML
 	}
 	if existing, _ := MapValueForKey(mapping, "logging"); existing != nil {
 		return nil

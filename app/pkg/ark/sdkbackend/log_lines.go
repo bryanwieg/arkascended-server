@@ -37,7 +37,7 @@ type splitReader struct {
 }
 
 func (r *splitReader) Close() error {
-	r.PipeReader.Close()
+	_ = r.PipeReader.Close()
 	return r.src.Close()
 }
 

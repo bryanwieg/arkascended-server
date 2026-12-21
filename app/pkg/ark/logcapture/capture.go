@@ -298,10 +298,10 @@ func (r *runner) read(id, service string, prev <-chan struct{}) {
 		return
 	}
 	// Closing the stream when ctx ends stops a read that ignores ctx.
-	stop := context.AfterFunc(r.ctx, func() { logs.Close() })
+	stop := context.AfterFunc(r.ctx, func() { _ = logs.Close() })
 	defer func() {
 		if stop() {
-			logs.Close()
+			_ = logs.Close()
 		}
 	}()
 	r.c.markFollowed(id)
@@ -323,20 +323,20 @@ func (r *runner) save(id, service string, lines <-chan string) {
 			}
 			batch = append(batch, line)
 		case <-tick.C:
-			batch = r.appendBatch(id, service, batch)
+			r.appendBatch(id, service, batch)
+			batch = nil
 		}
 	}
 }
 
-// appendBatch saves the batch and returns an empty one.
-func (r *runner) appendBatch(id, service string, batch []string) []string {
+// appendBatch saves the batch.
+func (r *runner) appendBatch(id, service string, batch []string) {
 	if len(batch) == 0 {
-		return nil
+		return
 	}
 	if err := r.store.Append(id, service, batch); err != nil {
 		r.c.logf("log capture: save logs of %s: %v", service, err)
 	}
-	return nil
 }
 
 // readLines sends each line of the stream, its newline included, until the

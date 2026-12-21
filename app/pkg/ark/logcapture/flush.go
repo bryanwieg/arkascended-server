@@ -67,12 +67,12 @@ func (f *flushingCompose) flush(ctx context.Context, composeFile string, named [
 // targets lists the containers, in any state, of the in-scope services that
 // are named, or of all of them when named is empty.
 func (f *flushingCompose) targets(ctx context.Context, composeFile string, named []string) []flushTarget {
-	project, err := f.ComposeService.LoadProject(ctx, composeFile)
+	project, err := f.LoadProject(ctx, composeFile)
 	if err != nil {
 		f.warn("Warning: log capture: could not load project %s: %v\n", composeFile, err)
 		return nil
 	}
-	containers, err := f.ComposeService.ServiceContainers(ctx, composeFile)
+	containers, err := f.ServiceContainers(ctx, composeFile)
 	if err != nil {
 		f.warn("Warning: log capture: could not list containers: %v\n", err)
 		return nil

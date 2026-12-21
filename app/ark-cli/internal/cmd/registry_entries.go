@@ -54,7 +54,7 @@ var CommandRegistry = []CommandRegistryEntry{
 	{Verb: "stop", Object: "instance", Route: "stop", Handler: compose.RunStop, TopLevelHelp: []string{"stop instance --instance <inst|all>         Graceful stop via ark-server-stop.py"}},
 	{Verb: "restart", Object: "instance", Route: "restart", Handler: compose.RunRestart, TopLevelHelp: []string{"restart instance --instance <inst|all>      Restart instance(s) (stop then start)"}},
 	{Verb: "save", Object: "instance", Route: "save", Handler: compose.RunSave, TopLevelHelp: []string{"save instance --instance <inst|all>         Trigger RCON saveworld"}},
-	{Verb: "logs", Object: "instance", Route: "logs", Handler: compose.RunLogs, TopLevelHelp: []string{"logs instance --instance <inst>             Show container logs for an instance"}},
+	{Verb: "logs", Object: "instance", Route: "logs", Handler: compose.RunLogs, TopLevelHelp: []string{"logs instance --instance <inst|all>         Show saved and live logs for ARK instances"}},
 	{Verb: "wait", Object: "instance", Route: "wait", Handler: health.RunWait, TopLevelHelp: []string{"wait instance --instance <inst> --for <state>  Wait for started, advertising (ready) or stopped"}},
 	{Verb: "validate", Object: "backup", Route: "validate_backup", Handler: backup.RunVerifyBackup, TopLevelHelp: []string{"validate backup --instance <inst> --backup <backup>  Validate SQLite integrity inside a backup archive"}},
 	{Verb: "prune", Object: "backups", Route: "prune_backups", Handler: backup.RunPruneBackups, TopLevelHelp: []string{"prune backups --instance <inst|cluster|all>  Apply retention policies without creating backups"}},

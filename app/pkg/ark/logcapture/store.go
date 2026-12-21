@@ -19,6 +19,7 @@ import (
 
 	"pkg/ark"
 	"pkg/ark/filelock"
+	"pkg/ark/logscan"
 	"pkg/ark/update"
 )
 
@@ -58,7 +59,7 @@ type logLine struct {
 func NewStore(composeFile string) *Store {
 	stateDir := update.StateDir(composeFile)
 	return &Store{
-		logsDir:   filepath.Join(filepath.Dir(stateDir), "logs"),
+		logsDir:   logscan.LogsDir(composeFile),
 		stateFile: filepath.Join(stateDir, "state", "log-capture.json"),
 		lockFile:  filepath.Join(stateDir, "locks", "log-capture.lock"),
 	}

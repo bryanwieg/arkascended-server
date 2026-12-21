@@ -98,6 +98,8 @@ Commands use `docker-compose.yaml` in the current directory; override with
 - `app/pkg/ark/logcapture/` — container log saving: `capture.go` (event-driven
   followers, health), `flush.go` (gap closer, flushing compose decorator),
   `store.go` (daily files, state, lock, prune)
+- `app/pkg/ark/logscan/` — `reader.go` (saved and live line reader),
+  `runs.go` (RunParser), `sessions.go` (SessionParser)
 - `app/pkg/ark/schedule/` — schedule CRUD, cron parsing, state tracking;
   `runner.go` (due runs and catch-up for the scheduler), `health.go`
   (schedule health), `image.go` (builds `ark-scheduler:<hash>` from the

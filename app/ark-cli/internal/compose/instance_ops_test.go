@@ -242,3 +242,26 @@ func TestRunLogsPassesOptions(t *testing.T) {
 		t.Fatalf("read containers %v, want %v", containersRead, want)
 	}
 }
+
+func TestParseLogTimeBoundaries(t *testing.T) {
+	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		flag, value string
+		want        time.Time
+		wantErr     bool
+	}{
+		{"since", "", time.Time{}, false},
+		{"since", "2026-12-20T05:00:00+02:00", time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC), false},
+		{"since", "2026-12-20", time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC), false},
+		{"until", "2026-12-20", time.Date(2026, 12, 20, 23, 59, 59, 999999999, time.UTC), false},
+		{"since", "2h", time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC), false},
+		{"since", "-2h", time.Time{}, true},
+		{"until", "yesterday", time.Time{}, true},
+	}
+	for _, tc := range tests {
+		got, err := ParseLogTime(tc.flag, tc.value, now)
+		if (err != nil) != tc.wantErr || !got.Equal(tc.want) {
+			t.Errorf("ParseLogTime(%q, %q) = %v, %v; want %v, error %v", tc.flag, tc.value, got, err, tc.want, tc.wantErr)
+		}
+	}
+}

@@ -303,8 +303,8 @@ ark-cli list runs --instance asa1 --json
 List player sessions reconstructed from retained and live logs. Flags:
 `--instance` (required; instance or `all`), `--since`, `--until`, `--player`,
 `--json`, `--compose-file`. Time values and overlap filtering follow
-`list runs`. `--player` matches the player ID or latest name as plain text,
-case-insensitively.
+`list runs`. `--player` keeps sessions whose player ID or latest name equals
+the entire value, ignoring case; it does not accept substrings or patterns.
 
 Text rows have no header and use two spaces between columns: instance, name,
 player ID, join, leave, duration, closed by run end. An open session has `-`

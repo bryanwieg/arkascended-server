@@ -214,7 +214,7 @@ def test_stop_script_timeout_includes_shutdown_warning(start_mod, monkeypatch: p
     monkeypatch.delenv("SHUTDOWN_WARNING_MINUTES")
     assert start_mod._load_server_config()["graceful_stop_script_timeout"] == 900  # default 5 minutes
     monkeypatch.delenv("GRACEFUL_STOP_SCRIPT_TIMEOUT_SECONDS")
-    assert start_mod._load_server_config()["graceful_stop_script_timeout"] == 420  # 120 + 5 * 60
+    assert start_mod._load_server_config()["graceful_stop_script_timeout"] == 440  # 140 + 5 * 60
 
 
 _STOP_ENV = (

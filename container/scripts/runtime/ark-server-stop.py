@@ -86,7 +86,7 @@ def _load_stop_config() -> dict:
         "save_max_retries": env_int("SAVE_MAX_RETRIES", 2),
         "save_retry_delay": env_int("SAVE_RETRY_DELAY_SECONDS", 3),
         "save_confirm_timeout": env_int("SAVE_CONFIRM_TIMEOUT_SECONDS", 20),
-        "stop_check_timeout": env_int("STOP_CHECK_TIMEOUT_SECONDS", 60),
+        "stop_check_timeout": env_int("STOP_CHECK_TIMEOUT_SECONDS", 90),
         "stop_check_interval": env_int("STOP_CHECK_INTERVAL_SECONDS", 5),
     }
 

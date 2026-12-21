@@ -306,10 +306,10 @@ List player sessions reconstructed from retained and live logs. Flags:
 `list runs`. `--player` keeps sessions whose player ID or latest name equals
 the entire value, ignoring case; it does not accept substrings or patterns.
 
-Text rows have no header and use two spaces between columns: instance, name,
-player ID, join, leave, duration, closed by run end. An open session has `-`
-for leave; durations use `<n>s`, and the last column says `closed by run end`
-followed by `yes` or `no`.
+Text output is a table with the header `INSTANCE NAME PLAYER_ID JOIN LEAVE
+DURATION END`. Durations use `<n>s`. `END` is `left` when the player left,
+`server stopped` when the server's run ended first (leave is the run's end),
+and `online` for an open session, whose leave is `-`.
 
 `--json` returns rows with `instance`, `player_id`, `name`, `join`, `leave`,
 `duration_seconds`, and `closed_by_run_end`. An unavailable leave is `null`;

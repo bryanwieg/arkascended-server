@@ -132,21 +132,30 @@ func (req logReportRequest) printLogins(sessions []logscan.Session, now time.Tim
 	if req.json {
 		return core.PrintJSONOutput(rows)
 	}
+	table := [][]string{{"INSTANCE", "NAME", "PLAYER_ID", "JOIN", "LEAVE", "DURATION", "END"}}
 	for _, row := range rows {
-		printLoginRow(row)
+		table = append(table, loginTableRow(row))
 	}
+	core.PrintTable(table)
 	return nil
 }
 
-func printLoginRow(row core.LoginJSON) {
+func loginTableRow(row core.LoginJSON) []string {
 	name := strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {
 			return '\uFFFD'
 		}
 		return r
 	}, row.Name)
-	core.Infof("%s  %s  %s  %s  %s  %s  closed by run end %s\n", row.Instance, name, row.PlayerID, row.Join,
-		reportText(row.Leave, "-"), reportDurationText(&row.DurationSeconds), core.YesNo(row.ClosedByRunEnd))
+	end := "left"
+	switch {
+	case row.Leave == nil:
+		end = "online"
+	case row.ClosedByRunEnd:
+		end = "server stopped"
+	}
+	return []string{row.Instance, name, row.PlayerID, row.Join, reportText(row.Leave, "-"),
+		reportDurationText(&row.DurationSeconds), end}
 }
 
 func runReportRow(run logscan.Run, effectiveEnd time.Time) core.RunJSON {

@@ -126,3 +126,28 @@ func TestListLoginsClosesOnlyTheSessionOpenAtRunEnd(t *testing.T) {
 		t.Fatalf("other player: %+v", got)
 	}
 }
+
+func TestListLoginsTextHasHeaderAndEndColumn(t *testing.T) {
+	start := "2026-12-21T00:00:00Z stdout [entrypoint] default server startup workflow selected."
+	logs := map[string]string{
+		"asa1": start + "\n" +
+			"2026-12-21T01:00:22Z stdout " + sessionText("01.00.22", "ExamplePlayer42", "joined") + "\n" +
+			"2026-12-21T01:30:22Z stdout " + sessionText("01.30.22", "ExamplePlayer42", "left") + "\n",
+		"asa2": start + "\n" +
+			"2026-12-21T01:40:00Z stdout " + sessionText("01.40.00", "ExamplePlayer42", "joined") + "\n" +
+			"2026-12-21T02:00:00Z stdout [server] Server exited cleanly (code 0)\n",
+	}
+	lines := strings.Split(strings.TrimSpace(runLogReport(t, logs, RunListLogins, "--instance", "all")), "\n")
+	if len(lines) != 3 || strings.Join(strings.Fields(lines[0]), " ") != "INSTANCE NAME PLAYER_ID JOIN LEAVE DURATION END" {
+		t.Fatalf("output:\n%s", strings.Join(lines, "\n"))
+	}
+	for i, want := range []string{"left", "server stopped"} {
+		if !strings.HasSuffix(lines[i+1], "  "+want) {
+			t.Errorf("row %d = %q, want END %q", i+1, lines[i+1], want)
+		}
+	}
+	// A session still open in a running server has no leave time.
+	if row := loginTableRow(core.LoginJSON{Instance: "asa1", Join: "2026-12-21T01:45:00Z"}); row[4] != "-" || row[6] != "online" {
+		t.Errorf("open session row = %q, want leave - and END online", row)
+	}
+}

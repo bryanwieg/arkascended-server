@@ -44,8 +44,11 @@ func NewSDKEngineWithSocket(logger *slog.Logger, socketPath string) (*SDKEngine,
 	return newSDKEngine(logger, socketPath)
 }
 
+// newSDKEngine is the internal implementation of NewSDKEngine and NewSDKEngineWithSocket.
 func newSDKEngine(logger *slog.Logger, socketPath string) (*SDKEngine, error) {
-	opts := []dockerclient.Opt{dockerclient.FromEnv}
+	// Build options list.
+	var opts []dockerclient.Opt
+	opts = append(opts, dockerclient.FromEnv)
 	if socketPath != "" {
 		opts = append(opts, dockerclient.WithHost(socketPath))
 	}

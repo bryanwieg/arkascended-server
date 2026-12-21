@@ -255,13 +255,69 @@ Volume mount paths for an instance. Alias: `show vol-paths`. Flags:
 
 ### logs instance
 
+Read saved daily logs followed by newer live Docker logs, in time order.
+With `--instance all`, lines are merged across instances and prefixed with
+`<service> `; when timestamps are enabled, the prefix precedes the timestamp.
+
 | Flag | Default | Description |
 |---|---|---|
-| `--instance` | required | One instance. |
-| `--tail` | `200` | Lines from the end (`>= 0`). |
-| `--follow` | `false` | Follow output. |
-| `--timestamps` | `false` | Prefix timestamps. |
+| `--instance` | required | Instance or `all`. |
+| `--since` | | Include lines from this time. |
+| `--until` | | Include lines through this time. |
+| `--grep` | | Match text using a Go regular expression. |
+| `--tail` | `200` | Last lines after filtering; `0` means all. Must be nonnegative. |
+| `--follow` | `false` | Follow output; cannot be combined with `--until`, even an empty value. |
+| `--timestamps` | `false` | Prefix text with an RFC3339Nano timestamp. |
 | `--compose-file` | | |
+
+Time values accept an RFC3339 time, UTC date (`YYYY-MM-DD`), or positive
+duration ago such as `24h`. A date means the start of the day for `--since`
+and its last nanosecond for `--until`.
+
+### list runs
+
+List server runs reconstructed from retained and live logs. Flags: `--instance`
+(required; instance or `all`), `--since`, `--until`, `--json`, `--compose-file`.
+The time values use the formats described under `logs instance`. The window
+filters runs by overlap without narrowing the scan; a start after the end
+matches nothing.
+
+Text rows have no header and use two spaces between columns: instance, start,
+started-after, ready-after, end, end kind, stop reason, uptime. Durations use
+`<n>s`; unknown start is `unknown`, missing values are `-`, and a missing
+stop reason is `unknown` for an ended run or `-` for a running one.
+End kinds are `clean` (clean exit), `failed` (server or stop failure), `oom`
+(kernel out-of-memory kill), `crash` (crash log detected), `unexpected`
+(no end marker), and `running` (still running without an end marker).
+
+`--json` returns rows with `instance`, `start`, `started_after_seconds`,
+`ready_after_seconds`, `end`, `end_kind`, `stop_reason`, and `uptime_seconds`.
+Unavailable nullable fields are `null`; seconds are integers.
+
+```sh
+ark-cli list runs --instance asa1 --json
+```
+
+### list logins
+
+List player sessions reconstructed from retained and live logs. Flags:
+`--instance` (required; instance or `all`), `--since`, `--until`, `--player`,
+`--json`, `--compose-file`. Time values and overlap filtering follow
+`list runs`. `--player` keeps sessions whose player ID or latest name equals
+the entire value, ignoring case; it does not accept substrings or patterns.
+
+Text rows have no header and use two spaces between columns: instance, name,
+player ID, join, leave, duration, closed by run end. An open session has `-`
+for leave; durations use `<n>s`, and the last column says `closed by run end`
+followed by `yes` or `no`.
+
+`--json` returns rows with `instance`, `player_id`, `name`, `join`, `leave`,
+`duration_seconds`, and `closed_by_run_end`. An unavailable leave is `null`;
+seconds are integers.
+
+```sh
+ark-cli list logins --instance all --player ExamplePlayer42 --json
+```
 
 ### check instance
 

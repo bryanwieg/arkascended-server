@@ -176,6 +176,11 @@ lock `.ark-manage/locks/log-capture.lock` (a write waits up to 10 s). The gap
 closer, `logcapture.NewFlushingCompose`, saves the same way just before ark-cli
 recreates or removes containers.
 
+`logscan` reads each service's saved daily files, then live Docker lines newer
+than the newest saved timestamp, merging lines in time order for its run and
+session parsers. `ark-server-stop.py` logs `[stop] Stop reason: <reason>` for
+the run parser to read.
+
 ## JSON output contract
 
 Each command with a structured result has a struct in

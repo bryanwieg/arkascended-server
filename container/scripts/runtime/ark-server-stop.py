@@ -188,7 +188,10 @@ def main() -> int:
         emit_error("stop", str(exc))
         return 2
 
-    _send_warning_and_wait(cfg["warning_minutes"], read_stop_reason())
+    reason = " ".join(read_stop_reason().split())
+    if reason:
+        emit_event("stop", f"Stop reason: {reason}")
+    _send_warning_and_wait(cfg["warning_minutes"], reason)
 
     if not _save_with_retries(
         SERVER_LOG, cfg["save_max_retries"], cfg["save_retry_delay"], cfg["save_confirm_timeout"]

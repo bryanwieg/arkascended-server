@@ -123,13 +123,10 @@ func (e *SDKEngine) InspectState(ctx context.Context, container string) (ark.Con
 func (e *SDKEngine) RemoveContainer(ctx context.Context, container string) error {
 	e.logger.Debug("RemoveContainer", "container", container)
 	_, err := e.cli.ContainerRemove(ctx, container, dockerclient.ContainerRemoveOptions{Force: true})
-	if err != nil {
-		if errdefs.IsNotFound(err) {
-			return fmt.Errorf("container %q: %w", container, ark.ErrNotFound)
-		}
-		return err
+	if errdefs.IsNotFound(err) {
+		return fmt.Errorf("container %q: %w", container, ark.ErrNotFound)
 	}
-	return nil
+	return err
 }
 
 func (e *SDKEngine) ContainerLogs(ctx context.Context, container string, opts ark.LogOptions) (io.ReadCloser, error) {
@@ -142,7 +139,10 @@ func (e *SDKEngine) ContainerLogs(ctx context.Context, container string, opts ar
 		sdkOpts.Since = opts.Since.UTC().Format("2006-01-02T15:04:05Z")
 	}
 	logs, err := e.cli.ContainerLogs(ctx, container, sdkOpts)
-	if err == nil && opts.SplitLines {
+	switch {
+	case errdefs.IsNotFound(err):
+		return nil, fmt.Errorf("container %q: %w", container, ark.ErrNotFound)
+	case err == nil && opts.SplitLines:
 		logs = splitLines(container, logs)
 	}
 	return logs, err

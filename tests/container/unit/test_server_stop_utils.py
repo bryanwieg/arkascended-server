@@ -255,3 +255,30 @@ def test_stop_reason_script_writes_the_reason(tmp_path: Path, monkeypatch: pytes
     assert mod.main(["updating", "to", "98.9"]) == 0
     assert (tmp_path / "Logs/ark-stop-reason.txt").read_text(encoding="utf-8") == "updating to 98.9\n"
     assert mod.main([]) == 2
+
+
+@pytest.mark.parametrize(
+    ("reason_text", "want"),
+    [("scheduled   restart\n", ["[stop] Stop reason: scheduled restart"]), ("", [])],
+)
+def test_stop_logs_the_reason_even_with_no_players(
+    stop_mod,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    reason_text: str,
+    want: list[str],
+) -> None:
+    reason_file = tmp_path / "ark-stop-reason.txt"
+    reason_file.write_text(reason_text, encoding="utf-8")
+    monkeypatch.setenv("SHUTDOWN_WARNING_MINUTES", "10")
+    read_stop_reason = stop_mod.read_stop_reason
+    monkeypatch.setattr(stop_mod, "read_stop_reason", lambda: read_stop_reason(reason_file))
+    monkeypatch.setattr(stop_mod, "STOP_STATUS_FILE", tmp_path / "ark-stop-status.env")
+    monkeypatch.setattr(stop_mod, "SERVER_LOG", tmp_path / "ShooterGame.log")
+    monkeypatch.setattr(stop_mod, "rcon_command", lambda *_a, **_k: "No Players Connected")
+    monkeypatch.setattr(stop_mod, "run_rcon", lambda *_a, **_k: False)
+    monkeypatch.setattr(stop_mod.time, "sleep", lambda _s: None)
+    stop_mod.main()
+    lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("[stop] Stop reason:")]
+    assert lines == want

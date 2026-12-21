@@ -90,7 +90,7 @@ func TestSubcommandHelpShowsCanonicalSyntax(t *testing.T) {
 			name:  "logs instance",
 			run:   func(args []string) error { return compose.RunLogs(core.CurrentAppDeps(), args) },
 			args:  []string{"-h"},
-			wants: []string{"logs instance --instance <instance>"},
+			wants: []string{"logs instance --instance <instance|all>"},
 		},
 		{
 			name:  "check instance",

@@ -46,6 +46,7 @@ def test_change_groups() -> None:
             ".github/workflows/release.yml",
             ".github/changed.sh",
             ".github/release-version.py",
+            ".github/release-images.dockerfile",
             "tests/test_ci_workflows.py",
             "tests/test_release_version.py",
         ],
@@ -283,6 +284,20 @@ def test_publish_base_on_main() -> None:
     job = workflow("image.yml")["jobs"]["publish-base"]
     assert job["if"] == "github.ref == 'refs/heads/main'"
     assert "needs" not in job
+
+    release = workflow("cli.yml")["jobs"]["release"]
+    assert release["permissions"]["packages"] == "write"
+    # Without the other tags image-tags would move X.Y and X back to an older release.
+    checkout = next(step for step in release["steps"] if step.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"] == {"ref": "${{ inputs.tag }}", "fetch-depth": 0}
+    (push,) = [i for i, step in enumerate(release["steps"]) if "docker push" in step.get("run", "")]
+    (upload,) = [i for i, step in enumerate(release["steps"]) if "gh release upload" in step.get("run", "")]
+    assert push < upload
+    assert release["steps"][push]["if"] == "${{ !startsWith(inputs.tag, 'cli-v0.') }}"
+    callers = workflow("release.yml")["jobs"]
+    assert callers["finish"]["permissions"]["packages"] == "read"
+    for name in ("finish-cli", "cli"):
+        assert callers[name]["permissions"]["packages"] == "write", name
 
 
 def test_smoke_gated_and_daily() -> None:

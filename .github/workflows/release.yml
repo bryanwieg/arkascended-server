@@ -1,8 +1,9 @@
 # Releases ark-cli per merged PR: every commit on main whose PR description states
 # `Release: X.Y.Z` becomes tag and GitHub release cli-vX.Y.Z, with the binary
-# attached by cli.yml. One release covers app/ and container/: the image recipe is
+# attached by cli.yml, which from 1.0.0 on first publishes the recipe image and the
+# ark-cli image to GHCR. One release covers app/ and container/: the image recipe is
 # embedded in ark-cli, so recipe changes ship only in a CLI release.
-# Each run first finishes tags an earlier run left without release or binary.
+# Each run first finishes tags an earlier run left without release, binary or images.
 # Reusable-workflow calls are needed because tags and releases created with
 # GITHUB_TOKEN do not trigger other workflows. workflow_dispatch: auto-merge.yml
 # starts it after merging, since merges by GITHUB_TOKEN don't trigger the push event.
@@ -26,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: read # look up the release images on GHCR
       pull-requests: read
     outputs:
       tags: ${{ steps.finish.outputs.tags }}
@@ -33,6 +35,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # all tags
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - id: finish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,10 +57,17 @@ jobs:
               assets=""
               echo "- \`$tag\`: created the missing release" >> "$GITHUB_STEP_SUMMARY"
             fi
-            if grep -qxF "ark-cli-$version-linux-amd64" <<< "$assets"; then
+            missing=()
+            grep -qxF "ark-cli-$version-linux-amd64" <<< "$assets" || missing+=(binary)
+            if [[ "$tag" != cli-v0.* ]]; then # releases before 1.0.0 have no images
+              for image in ark-server-recipe ark-cli; do
+                docker manifest inspect "ghcr.io/bryanwieg/$image:$version" >/dev/null 2>&1 || missing+=("$image:$version")
+              done
+            fi
+            if [ "${#missing[@]}" -eq 0 ]; then
               break
             fi
-            echo "- \`$tag\`: binary missing, building it" >> "$GITHUB_STEP_SUMMARY"
+            echo "- \`$tag\`: missing ${missing[*]}, building it" >> "$GITHUB_STEP_SUMMARY"
             tags=("$tag" "${tags[@]}") # oldest first
           done
           echo "tags=$(jq -cn '$ARGS.positional' --args "${tags[@]}")" >> "$GITHUB_OUTPUT"
@@ -67,6 +81,7 @@ jobs:
         tag: ${{ fromJSON(needs.finish.outputs.tags) }}
     permissions:
       contents: write
+      packages: write # cli.yml's release job
       pull-requests: read # cli.yml's lint job (golangci-lint only-new-issues)
     uses: ./.github/workflows/cli.yml
     with:
@@ -138,6 +153,7 @@ jobs:
         tag: ${{ fromJSON(needs.release.outputs.tags) }}
     permissions:
       contents: write
+      packages: write # cli.yml's release job
       pull-requests: read # cli.yml's lint job (golangci-lint only-new-issues)
     uses: ./.github/workflows/cli.yml
     with:

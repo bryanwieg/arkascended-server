@@ -243,6 +243,9 @@ func (m *Monitor) buildReport(now time.Time, healths []InstanceHealth, err error
 			report.LogCapture, report.LogCaptureDetail = CheckFail, detail
 		}
 	}
+	if m.SelfUpdate != nil {
+		report.SelfUpdate = m.SelfUpdate()
+	}
 	report.Healthy = len(problems(report)) == 0
 	return report
 }

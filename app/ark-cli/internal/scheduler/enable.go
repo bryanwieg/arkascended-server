@@ -17,15 +17,14 @@ import (
 	"pkg/ark/schedule"
 )
 
-// executablePath is the running ark-cli binary; tests point it at a fixture.
-var executablePath = os.Executable
-
-// RunEnableScheduler builds the scheduler image from this binary, writes the ark-scheduler service into the
-// compose file (replacing an existing one) and starts it.
+// RunEnableScheduler writes the ark-scheduler service into the compose file (replacing an existing one) and
+// starts it, on the image --image names or else the published one of this ark-cli's major.
 func RunEnableScheduler(d *core.AppDeps, args []string) error {
-	fs := core.NewCommandFlagSet("enable scheduler", []string{"enable scheduler [--health-port <port>]"}, "Build the scheduler image from this ark-cli and add, refresh and start the ark-scheduler service.")
+	fs := core.NewCommandFlagSet("enable scheduler", []string{"enable scheduler [--health-port <port>] [--image <ref>] [--auto-update=<true|false>]"}, "Add, refresh and start the ark-scheduler service on the published image of this ark-cli's major, or on the one --image names.")
 	composeFileFlag := fs.String("compose-file", "", "Path to docker-compose.yaml (default: ./docker-compose.yaml or COMPOSE_FILE).")
 	healthPort := fs.Int("health-port", HealthContainerPort, "Host port publishing the health endpoint (0 = not published; default: the current one, else 8099).")
+	fs.String("image", "", "Scheduler image to run, not kept for later runs (default: pull "+schedule.ImageRepo+":<major of this ark-cli>; a dev build needs --image).")
+	fs.Bool("auto-update", true, "Let the scheduler update itself; false turns self-update off. The choice is kept for later runs (default: the current one, else true).")
 	if err := core.ParseNoPositionalArgs(fs, args); err != nil {
 		return err
 	}
@@ -40,7 +39,7 @@ func RunEnableScheduler(d *core.AppDeps, args []string) error {
 	if err != nil {
 		return err
 	}
-	ref, err := buildSchedulerImage(d, composeDir)
+	ref, err := schedulerImage(d, fs)
 	if err != nil {
 		return err
 	}
@@ -54,13 +53,26 @@ func RunEnableScheduler(d *core.AppDeps, args []string) error {
 	}
 	settings.Image = ref
 	settings.HealthPort = *healthPort
-	if !flagGiven(fs, "health-port") && project.HasScheduler() {
-		settings.HealthPort = publishedHealthPort(project)
-	}
+	settings = keepStoredChoices(settings, fs, project)
 	if err := writeSchedulerService(d, project, settings); err != nil {
 		return err
 	}
 	return startScheduler(d, composeFile, composeDir, ref, settings.HealthPort)
+}
+
+func keepStoredChoices(s ServiceSettings, fs *flag.FlagSet, project *ark.ComposeProject) ServiceSettings {
+	s.NoAutoUpdate = fs.Lookup("auto-update").Value.String() == "false"
+	if !project.HasScheduler() {
+		return s
+	}
+	if !flagGiven(fs, "health-port") {
+		s.HealthPort = publishedHealthPort(project)
+	}
+	if !flagGiven(fs, "auto-update") {
+		current := project.Project.Services[ark.SchedulerService]
+		s.NoAutoUpdate = runtime.ServiceEnvValue(current, "ARK_SCHEDULER_AUTO_UPDATE") == "false"
+	}
+	return s
 }
 
 // RunDisableScheduler stops and removes the ark-scheduler service and its block in the compose file.
@@ -116,27 +128,26 @@ func schedulerComposeDir(composeFile string) (string, error) {
 	return composeDir, nil
 }
 
-// buildSchedulerImage builds ark-scheduler:<hash> from the running (static) binary unless it exists.
-func buildSchedulerImage(d *core.AppDeps, composeDir string) (string, error) {
-	exe, err := executablePath()
+func schedulerImage(d *core.AppDeps, fs *flag.FlagSet) (string, error) {
+	if !flagGiven(fs, "image") {
+		return pullSchedulerImage(d)
+	}
+	prebuilt := fs.Lookup("image").Value.String()
+	if prebuilt == "" {
+		return "", errors.New("Error: --image must not be empty")
+	}
+	return prebuilt, nil
+}
+
+func pullSchedulerImage(d *core.AppDeps) (string, error) {
+	version, err := ark.ParseVersion(d.Version)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("Error: no scheduler image is published for ark-cli version %q; name one with --image", d.Version)
 	}
-	binary, err := filepath.EvalSymlinks(exe)
-	if err != nil {
-		return "", err
-	}
-	if err := schedule.CheckStatic(binary); err != nil {
-		return "", err
-	}
-	ref, built, err := schedule.BuildImage(d.Context(), d.Engine, binary, filepath.Join(composeDir, ".ark-manage", "build", "scheduler"))
-	if err != nil {
-		return "", err
-	}
-	if built {
-		core.Infof("Built scheduler image %s\n", ref)
-	} else {
-		core.Infof("Scheduler image %s is up to date\n", ref)
+	ref := schedule.ImageRef(version)
+	core.Infof("Pulling scheduler image %s\n", ref)
+	if err := d.Engine.PullImage(d.Context(), ref); err != nil {
+		return "", fmt.Errorf("Error: could not pull the scheduler image: %w", err)
 	}
 	return ref, nil
 }
@@ -224,7 +235,11 @@ func startScheduler(d *core.AppDeps, composeFile, composeDir, ref string, health
 		hostname, _ := os.Hostname()
 		core.Infof("Health endpoint: http://%s:%d/health\n", hostname, healthPort)
 	}
-	if _, err := schedule.RemoveOldImages(d.Context(), d.Engine, ref); err != nil {
+	keep := ref
+	if ref == schedule.LegacyImageRepo {
+		keep += ":latest" // RemoveOldImages compares full repo:tag refs
+	}
+	if _, err := schedule.RemoveOldImages(d.Context(), d.Engine, keep); err != nil {
 		core.Warnf("Warning: could not remove old scheduler images: %v\n", err)
 	}
 	if err := RemoveManagedCrontab(d); err != nil {

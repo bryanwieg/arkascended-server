@@ -33,8 +33,9 @@ type LocalCheckResult struct {
 
 // ImageVersionInfo holds parsed version metadata from an image's labels.
 type ImageVersionInfo struct {
-	Image   string
-	Version string
-	BuildID string
-	Recipe  string // arkcontainer.RecipeID of the ark-cli that built it; empty before recipe labels
+	Image         string
+	Version       string
+	BuildID       string
+	Recipe        string // ID of the recipe that built it; empty before recipe labels
+	RecipeVersion string // unvalidated label: X.Y.Z or dev; empty before recipe version labels
 }

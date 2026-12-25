@@ -14,7 +14,8 @@ updates.
   `docker compose version` at startup), or rootless Podman 5+ with a compose
   provider
 - Internet access to Steam (SteamCMD and the Steam CDN) and `ghcr.io`
-  (the ARK-free base image). Without `ghcr.io` the base is built locally, which
+  (the image build recipe, the ARK-free base image and the scheduler image).
+  A base image that cannot be pulled is built locally, which
   needs GitHub (GE-Proton), Launchpad (deadsnakes PPA), NuGet (XAudio2) and
   Ubuntu mirrors
 
@@ -22,7 +23,8 @@ updates.
 
 Download `ark-cli-<version>-linux-amd64` (and its `.sha256`) from
 [releases](https://github.com/bryanwieg/arkascended-server/releases), rename
-it to `ark-cli` and put it on your `PATH`.
+it to `ark-cli` and put it on your `PATH`. `ark-cli` then
+[updates itself](docs/user/reference/cli-commands.md#update-cli) within its major version.
 
 Or build from source (Go version in `go.work`):
 

@@ -1,11 +1,18 @@
 # Image Build Pipeline
 
-The ARK image is built on the user's host and never published; only its ARK-free
-base is (see [base image](#base-image)). The recipe is the `container/` tree
+The ARK image is built on the user's host and never published; only its recipe and
+its ARK-free base are (see [base image](#base-image)). The recipe is the `container/` tree
 (`base.dockerfile`, `dockerfile.files`, `dockerfile`, `dockerfile.labels`, `.dockerignore`, `scripts/`,
-`files/`), embedded in `ark-cli` (`container/embed.go`, package `arkcontainer`) and
-extracted to `<compose dir>/.ark-manage/build/context` at build time. No repo clone
-needed.
+`files/`), loaded by `container/recipe.go` (package `arkcontainer`) and
+extracted to `<compose dir>/.ark-manage/build/context` at build time.
+
+`ResolveRecipe` (`app/pkg/ark/update/recipe.go`) picks the recipe once per command
+run: the `ARK_RECIPE` folder when set, else `/recipe` in the image
+`ghcr.io/bryanwieg/ark-server-recipe:<ark-cli's major>`. When that image's label
+`io.ark.recipe.min-cli` (from `container/min-cli.txt`) is above the running
+`ark-cli`, it uses the recipe released with that `ark-cli`; when a pull fails, the
+newest usable local copy. Raise `min-cli.txt` only when a recipe change needs a
+newer `ark-cli`.
 
 Images involved:
 
@@ -35,7 +42,7 @@ Triggers:
   current build with this recipe. Any other missing tag asks for
   `update instance --rollout`.
 - `ark-cli update instance`: Steam has a newer build, or the image's `io.ark.recipe`
-  differs from this binary's recipe.
+  differs from the resolved recipe's ID.
 
 `BuildLocalImage` (`app/pkg/ark/update/build.go`) returns at once if
 `ark-server:<build-id>-<recipe-id>` exists. Otherwise it takes the `image-build`
@@ -43,15 +50,15 @@ lock in `.ark-manage/locks` (rechecks the image inside it). Unless the files ima
 is reused (step 1), it then requires `ARK_BUILD_REQUIRED_FREE_GB` (default 70) GiB
 free in `.ark-manage`, minus the size of the SteamCMD cache already in `.ark-manage/build/work/cache`.
 
-Recipe ID (`arkcontainer.RecipeID()`): first 12 hex chars of a SHA-256 over every
-embedded file, path and contents (`__pycache__` skipped). *Why:* without it an
-`ark-cli` with changed scripts would reuse the image for the same ARK build. A
+Recipe ID (`Recipe.ID()`): first 12 hex chars of a SHA-256 over every
+recipe file, path and contents (`__pycache__` skipped). *Why:* without it a
+recipe with changed scripts would reuse the image for the same ARK build. A
 separate tag, not a rebuilt `ark-server:<build-id>`, keeps the old image for
 rollback.
 
 Steps:
 
-0. **Base image:** `arkcontainer.BaseImageRef()`; local copy, else pull, else build
+0. **Base image:** `Recipe.BaseImageRef()`; local copy, else pull, else build
    from `base.dockerfile` (see [base image](#base-image)).
 1. **Files image:** if `ark-server-files:<build-id>-<files recipe ID>` exists
    (and `ARK_BUILD_NO_CACHE` is unset), it is reused: nothing is downloaded and the
@@ -70,10 +77,10 @@ Steps:
    what Steam reported. A files image built in this run is removed then, so it
    is never reused under that tag.
 4. **Stage 2:** build of `container/dockerfile.labels` with build args `BASE_IMAGE`,
-   `ARK_SERVER_VERSION`, `ARK_BUILD_ID`, `ARK_RECIPE_ID`. Labels:
+   `ARK_SERVER_VERSION`, `ARK_BUILD_ID`, `ARK_RECIPE_ID`, `ARK_RECIPE_VERSION`. Labels:
    `org.opencontainers.image.version`, `org.opencontainers.image.description`
    (`Build ID: <id>`), `io.ark.server.version`, `io.ark.server.build_id`,
-   `io.ark.recipe`. Tags:
+   `io.ark.recipe`, `io.ark.recipe.version` (`dev` for `ARK_RECIPE`). Tags:
    - `ark-server:<build-id>-<recipe-id>` (e.g. `22359937-a3db839e5516`)
    - `ark-server:<version>` (e.g. `84.19`)
    - `ark-server:latest`
@@ -103,19 +110,20 @@ Image cleanup after start/update (`RemoveOldImages`, `images.go`) first prunes
 ARK's build-cache records as above (anchored on the local files images only),
 before any early return, and reports a failure as an error. It then keeps each
 instance's compose image and its `previous_image` (set only during a rollout); removes other `ark-server`
-tags, every `ark-server-files` tag except the current files recipe's for a kept
+tags, after an update (start resolves no recipe) also every `ark-server-files` tag
+except the current files recipe's for a kept
 image's ARK build (so the tags older `ark-cli` versions left, `:<build-id>` and
-`:latest`, go too), base tags other than the current one, then dangling images
+`:latest`, go too) and base tags other than the current one, then dangling images
 (`PruneDangling`, which removes dangling images only, not build cache). Never removes a tag of an image any
 container uses (`ImagesInUse`, any project, running or stopped).
 
 ### Base image
 
 `ghcr.io/bryanwieg/ark-server-base:<tag>`, `<tag>` = first 12 hex chars of
-sha256(`container/base.dockerfile`). `ark-cli` hashes its embedded copy,
-`.github/build-image.sh` the file, so each recipe maps to one base and no version
+sha256(`container/base.dockerfile`). `ark-cli` hashes the resolved recipe's copy,
+`.github/build-image.sh` the repo's, so each recipe maps to one base and no version
 is kept by hand. Since the file alone defines the tag, `base.dockerfile` never
-copies from the build context (`container/embed_test.go` enforces it).
+copies from the build context (`container/recipe_test.go` enforces it).
 
 Both resolve it the same way: local copy, else pull from GHCR, else local build
 tagged with the same name. GHCR only saves that build, which reaches GitHub,
@@ -174,9 +182,9 @@ applies only there. Work folder `<compose dir>/.ark-manage/build/work`:
 
 `ark-server-files:<build-id>-<files recipe ID>` (`update.LocalFilesImageRef`, in
 repository `update.FilesImageRepo`) is the base plus one ARK build's server files.
-Files recipe ID (`arkcontainer.FilesRecipeID()`): first 12 hex chars of a SHA-256
-over the embedded `base.dockerfile`, `dockerfile.files` and every file under
-`files/` (path and contents, as `RecipeID` hashes them). Runtime scripts and
+Files recipe ID (`Recipe.FilesID()`): first 12 hex chars of a SHA-256
+over the recipe's `base.dockerfile`, `dockerfile.files` and every file under
+`files/` (path and contents, as `ID` hashes them). Runtime scripts and
 `dockerfile` are not in it, so a script change reuses the files image and rebuilds
 only stage 1 and 2; a new ARK build, a new base or a changed download recipe
 (e.g. `download.sh`, the layer split, the SteamCMD image) builds a new one.
@@ -244,7 +252,7 @@ on `main` it publishes only the base (see [ci.md](ci.md)).
 `docker buildx build --load` or `podman build`. Used by CI and manual rebuilds; the
 CLI never calls it. It tags and labels like the CLI (`:<build-id>-<recipe-id>`,
 `:<version>`, `:latest`, `io.ark.recipe`), taking the recipe ID from
-`go run ./container/cmd/recipe-id`, so it needs Go. The last output line is
+`go run ./container/cmd/recipe-id container`, so it needs Go. The last output line is
 `BASE_IMAGE=<ref>` for CI to publish. Before the download it takes the build ID
 from `container/files/build.sh --build-id` and passes it on as
 `ARK_STEAM_BUILD_ID`, so a value already set in its environment has no effect.
@@ -270,8 +278,10 @@ Knobs (all optional):
 
 `update instance` compares the image's `io.ark.server.build_id` label with Steam's
 public build ID and its
-`io.ark.recipe` with this binary's recipe ID. Either differing means an update:
-the CLI builds the new image. With `--rollout` it then stops, takes a `pre-update`
+`io.ark.recipe` with the resolved recipe's ID. Either differing means an update:
+the CLI builds the new image. An image whose `io.ark.recipe.version` is newer than
+the resolved recipe's is kept. *Why:* two `ark-cli` versions (host and scheduler)
+would otherwise rebuild each other's image in turn. With `--rollout` it then stops, takes a `pre-update`
 backup, switches compose to the new tag, starts and waits; on failure it switches
 compose back, restores the backup and starts the old image.
 

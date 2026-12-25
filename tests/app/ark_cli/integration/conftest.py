@@ -45,6 +45,20 @@ def remove_new_scheduler_images() -> Iterator[None]:
             dc.image.remove([t for t in image.repo_tags if t.startswith(f"{SCHEDULER}:")] or image.id)
 
 
+@pytest.fixture(scope="module")
+def scheduler_image(remove_new_scheduler_images: None, cli_path: Path, repo_root: Path) -> str:
+    """A prebuilt scheduler image for `enable scheduler --image`: the current ark-cli and its recipe."""
+    tag = f"{SCHEDULER}:pytest"
+    get_docker_client().build(
+        repo_root,
+        file=repo_root / ".github" / "release-images.dockerfile",
+        target="ark-cli-dev",
+        build_args={"ARK_CLI_BINARY": str(cli_path.relative_to(repo_root))},
+        tags=[tag],
+    )
+    return tag
+
+
 @pytest.fixture
 def env(test_env: dict[str, str], scheduler_socket_env: dict[str, str]) -> dict[str, str]:
     """test_env plus the scheduler's engine socket (skips when the socket is not known)."""

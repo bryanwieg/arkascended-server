@@ -10,7 +10,7 @@ from helpers.compose import pick_free_port
 from helpers.web_client import daemon_host, scheduler_health
 from python_on_whales import DockerClient
 
-pytestmark = [pytest.mark.container, pytest.mark.usefixtures("remove_new_scheduler_images")]
+pytestmark = pytest.mark.container
 
 INSTANCE = "pytest-ark-sched-svc"
 SCHEDULER = "ark-scheduler"
@@ -41,24 +41,24 @@ def _scheduler_service(env: dict[str, str]) -> dict | None:
 
 
 def test_enable_scheduler_adds_and_starts_service(
-    env: dict[str, str], cli: Callable[..., object], compose_client: DockerClient
+    env: dict[str, str], cli: Callable[..., object], compose_client: DockerClient, scheduler_image: str
 ) -> None:
-    """enable scheduler adds one labelled ark-scheduler service, builds its image and starts it.
+    """enable scheduler adds one labelled ark-scheduler service on the prebuilt image and starts it.
 
     Scenario:
-        An instance is created (never started), then enable scheduler is run from the compose dir.
+        An instance is created (never started), then enable scheduler --image is run from the compose dir.
 
     Expected:
         - Exactly one ark-scheduler service with label ark.role: scheduler, publishing 8099:8099/tcp.
         - The instance's service block is byte-identical to before.
-        - The image ark-scheduler:<12 hex> exists and the service's container is running.
+        - The service names exactly the --image ref, and its container is running.
         - list instances does not show ark-scheduler.
     """
     _create_instance(cli)
     compose_file = Path(env["COMPOSE_FILE"])
     instance_before = _service_block(compose_file.read_text(), INSTANCE)
 
-    cli("enable", "scheduler")
+    cli("enable", "scheduler", "--image", scheduler_image)
 
     text = compose_file.read_text()
     assert len(re.findall(rf"^  {SCHEDULER}:", text, re.MULTILINE)) == 1, text
@@ -66,8 +66,7 @@ def test_enable_scheduler_adds_and_starts_service(
     service = _scheduler_service(env)
     assert service["labels"]["ark.role"] == "scheduler"
     assert service["ports"] == ["8099:8099/tcp"]
-    assert re.fullmatch(rf"{SCHEDULER}:[0-9a-f]{{12}}", service["image"]), service["image"]
-    assert compose_client.image.exists(service["image"])
+    assert service["image"] == scheduler_image
     containers = compose_client.compose.ps(services=[SCHEDULER])
     assert [c.state.running for c in containers] == [True], containers
 
@@ -76,28 +75,31 @@ def test_enable_scheduler_adds_and_starts_service(
 
 
 def test_enable_scheduler_again_keeps_image_and_port(
-    env: dict[str, str], cli: Callable[..., object], wait_for: Callable[[str, int, Callable[[], bool]], None]
+    env: dict[str, str],
+    cli: Callable[..., object],
+    wait_for: Callable[[str, int, Callable[[], bool]], None],
+    scheduler_image: str,
 ) -> None:
-    """A second enable scheduler reuses the image and keeps the custom health port.
+    """A second enable scheduler with the same --image builds nothing and keeps the custom health port.
 
     Scenario:
-        enable scheduler --health-port <free port>, then enable scheduler without the flag.
+        enable scheduler --image <ref> --health-port <free port>, then the same without --health-port.
 
     Expected:
-        - The second run reports the image is up to date and leaves one ark-scheduler block.
+        - The second run builds no image and leaves one ark-scheduler block on the --image ref.
         - The custom port is still published, and GET /health on it answers (200 or 503).
     """
     _create_instance(cli)
     port = pick_free_port()
-    cli("enable", "scheduler", "--health-port", str(port))
+    cli("enable", "scheduler", "--image", scheduler_image, "--health-port", str(port))
 
-    again = cli("enable", "scheduler")
+    again = cli("enable", "scheduler", "--image", scheduler_image)
 
     out = again.stdout + again.stderr
-    assert "is up to date" in out, out
     assert "Built scheduler image" not in out, out
     text = Path(env["COMPOSE_FILE"]).read_text()
     assert len(re.findall(rf"^  {SCHEDULER}:", text, re.MULTILINE)) == 1, text
+    assert _scheduler_service(env)["image"] == scheduler_image
     assert _scheduler_service(env)["ports"] == [f"{port}:8099/tcp"]
     status: list[int | None] = []
 
@@ -109,19 +111,19 @@ def test_enable_scheduler_again_keeps_image_and_port(
 
 
 def test_disable_scheduler_removes_service(
-    env: dict[str, str], cli: Callable[..., object], compose_client: DockerClient
+    env: dict[str, str], cli: Callable[..., object], compose_client: DockerClient, scheduler_image: str
 ) -> None:
     """disable scheduler removes the service block and its container; a second run is a no-op.
 
     Scenario:
-        enable scheduler, then disable scheduler twice.
+        enable scheduler --image, then disable scheduler twice.
 
     Expected:
         - The ark-scheduler block and container are gone after the first disable.
         - The second disable prints "Scheduler is not enabled".
     """
     _create_instance(cli)
-    cli("enable", "scheduler")
+    cli("enable", "scheduler", "--image", scheduler_image)
     # By label: once the block is gone, compose no longer knows the service.
     filters = [
         ("label", f"com.docker.compose.project.working_dir={Path(env['COMPOSE_FILE']).parent}"),
@@ -165,12 +167,14 @@ def test_create_schedule_warns_without_scheduler(cli: Callable[..., object]) -> 
     assert "scheduler service is not enabled" in result.stdout + result.stderr
 
 
-def test_enable_scheduler_warns_about_old_schedules_file(cli: Callable[..., object], compose_dir: Path) -> None:
+def test_enable_scheduler_warns_about_old_schedules_file(
+    cli: Callable[..., object], compose_dir: Path, scheduler_image: str
+) -> None:
     """A leftover .ark-manage/schedules.yaml is not read, and enable scheduler warns about it.
 
     Scenario:
         An instance exists and .ark-manage/schedules.yaml holds one schedule. list schedules
-        and enable scheduler are run.
+        and enable scheduler --image are run.
 
     Expected:
         - list schedules prints `No schedules configured.`.
@@ -187,7 +191,7 @@ def test_enable_scheduler_warns_about_old_schedules_file(cli: Callable[..., obje
 
     assert "No schedules configured." in cli("list", "schedules").stdout
 
-    result = cli("enable", "scheduler")
+    result = cli("enable", "scheduler", "--image", scheduler_image)
     assert (
         "Warning: .ark-manage/schedules.yaml is no longer read; schedules live in docker-compose.yaml under "
         "x-ark-schedules. Recreate them with 'ark-cli create schedule' and delete the file."

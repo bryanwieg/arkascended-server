@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """ark-cli release versions: the next version from a PR title, and the PR's `Release: X.Y.Z` line.
 
-check --title T --body-file F --latest-tag TAG   exit 0, or 1 with the reason
+check --title T --body-file F --latest-tag TAG   exit 0, or 1 with the reason;
+    a breaking title on 0.x may also state 1.0.0
 next --title T --latest-tag TAG                  print the next version, or nothing
 parse --body-file F                              print the stated version, or nothing
 latest                                           print the highest local cli-v* tag
+image-tags --tag cli-vX.Y.Z                      print the release's image tags, one per line
 """
 
 from __future__ import annotations
@@ -33,7 +35,7 @@ class InvalidError(Exception):
 def parse_tag(tag: str) -> tuple[int, ...]:
     match = TAG.fullmatch(tag)
     if not match:
-        raise InvalidError(f"latest tag {tag!r} is not cli-vX.Y.Z")
+        raise InvalidError(f"tag {tag!r} is not cli-vX.Y.Z")
     return tuple(int(part) for part in match.groups())
 
 
@@ -65,24 +67,42 @@ def stated_version(body: str) -> str:
 
 
 def check(title: str, body: str, latest_tag: str) -> None:
-    if not TITLE.match(title):
+    match = TITLE.match(title)
+    if not match:
         raise InvalidError(f"title {title!r} is not a Conventional Commit (type(scope)!: subject)")
     expected = next_version(title, latest_tag)
     stated = stated_version(body)
-    if stated != expected:
+    may_start_major = match["breaking"] and expected.startswith("0.")
+    if stated != expected and not (may_start_major and stated == "1.0.0"):
         want = f"the line 'Release: {expected}'" if expected else "no Release: line"
         raise InvalidError(f"title {title!r} after {latest_tag} needs {want} in the PR description")
 
 
-def latest() -> str:
+def release_tags() -> list[str]:
     tags = subprocess.run(["git", "tag", "-l", "cli-v*"], capture_output=True, text=True, check=True).stdout.split()
-    versions = [tag for tag in tags if TAG.fullmatch(tag)]
+    return [tag for tag in tags if TAG.fullmatch(tag)]
+
+
+def latest() -> str:
+    versions = release_tags()
     if not versions:
         raise InvalidError("no cli-vX.Y.Z tag")
     return max(versions, key=parse_tag)
 
 
-def main() -> int:
+def image_tags(tag: str) -> str:
+    version = parse_tag(tag)
+    newer = [other for other in map(parse_tag, release_tags()) if other > version]
+    prefixes_claimed_by_newer_releases = {other[:2] for other in newer} | {other[:1] for other in newer}
+    parts = [str(part) for part in version]
+    names = [".".join(parts)]
+    names.extend(
+        ".".join(parts[:length]) for length in (2, 1) if version[:length] not in prefixes_claimed_by_newer_releases
+    )
+    return "\n".join(names)
+
+
+def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     check_cmd = sub.add_parser("check")
@@ -95,7 +115,13 @@ def main() -> int:
     parse_cmd = sub.add_parser("parse")
     parse_cmd.add_argument("--body-file", type=Path, required=True)
     sub.add_parser("latest")
-    args = parser.parse_args()
+    tags_cmd = sub.add_parser("image-tags")
+    tags_cmd.add_argument("--tag", required=True)
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = _parse_args()
     try:
         if args.command == "check":
             check(args.title, args.body_file.read_text(), args.latest_tag)
@@ -104,6 +130,7 @@ def main() -> int:
             "next": lambda: next_version(args.title, args.latest_tag),
             "parse": lambda: stated_version(args.body_file.read_text()),
             "latest": latest,
+            "image-tags": lambda: image_tags(args.tag),
         }[args.command]()
     except InvalidError as error:
         sys.stderr.write(f"release-version: {error}\n")

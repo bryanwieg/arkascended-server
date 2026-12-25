@@ -59,6 +59,7 @@ func planAndApplyImageUpdates(
 	services []string,
 	composeFile string,
 	req UpdateCommandRequest,
+	recipe update.ResolvedRecipe,
 ) ([]update.PlanRow, []plannedUpdate, error) {
 	rows := make([]update.PlanRow, 0, len(services))
 	pending := []plannedUpdate{} // To is filled in once the image is built
@@ -70,7 +71,7 @@ func planAndApplyImageUpdates(
 
 	for _, serviceName := range services {
 		svc := project.Services[serviceName]
-		row, err := planImageUpdateForService(d, stateDir, serviceName, svc, localChecks)
+		row, err := planImageUpdateForService(stateDir, recipe, serviceName, svc, localChecks)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -91,7 +92,7 @@ func planAndApplyImageUpdates(
 	}
 	core.Infof("Steam has ARK build %s; %s need(s) a new image.\n",
 		pending[0].BuildID, strings.Join(names, ", "))
-	built, err := d.UpdateService.BuildLocalImage(ctx, stateDir)
+	built, err := d.UpdateService.BuildLocalImage(ctx, stateDir, recipe)
 	if err != nil {
 		for _, u := range pending {
 			recordBuildFailure(stateDir, u, err)
@@ -154,8 +155,8 @@ func alertFailure(instance string, attempt update.UpdateAttempt) {
 }
 
 func planImageUpdateForService(
-	d *core.AppDeps,
 	stateDir string,
+	recipe update.ResolvedRecipe,
 	serviceName string,
 	service types.ServiceConfig,
 	localChecks map[string]update.LocalCheckResult,
@@ -179,7 +180,8 @@ func planImageUpdateForService(
 	}
 	check, ok := localChecks[image]
 	if !ok {
-		resolved, err := d.UpdateService.CheckLocalUpdate(d.Context(), stateDir, image)
+		d := core.CurrentAppDeps()
+		resolved, err := d.UpdateService.CheckLocalUpdate(d.Context(), stateDir, image, recipe)
 		if err != nil {
 			return update.PlanRow{}, err
 		}

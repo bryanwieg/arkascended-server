@@ -1,17 +1,17 @@
 package scheduler
 
-// Tests: enable scheduler inserts/refreshes one service block and ups it, keeps the health port, refuses a
-// dynamic binary or a bad port before any change, works from another working directory, warns about a
-// leftover schedules.yaml; disable removes the block with the stop_grace_period timeout and is a no-op when
-// absent.
+// Tests: enable scheduler inserts/refreshes one service block and ups it, keeps the health port but not --image,
+// refuses a dev build without --image, a bad port or an empty --image before any change, runs a prebuilt image
+// without pulling, works from another working directory, warns about a leftover schedules.yaml; disable removes the
+// block with the stop_grace_period timeout and is a no-op when absent.
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +21,7 @@ import (
 
 	"pkg/ark"
 	"pkg/ark/arktest"
+	"pkg/ark/runtime"
 )
 
 const instanceCompose = `# my ark servers
@@ -37,14 +38,16 @@ volumes:
 // enableFixture is a compose dir (the working directory) and the engine/compose calls the commands made.
 type enableFixture struct {
 	dir, file string
-	images    map[string]bool // built images
+	version   string          // ark-cli's own
+	images    map[string]bool // local images
+	pulls     []string
 	builds    int
 	ups       [][]string
 	stops     []*time.Duration
 	removes   [][]string
 }
 
-func newEnableFixture(t *testing.T, binary string) *enableFixture {
+func newEnableFixture(t *testing.T) *enableFixture {
 	t.Helper()
 	clearSchedulerEnv(t)
 	testutil.SetEnv(t, "COMPOSE_FILE", "")
@@ -53,14 +56,11 @@ func newEnableFixture(t *testing.T, binary string) *enableFixture {
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	f := &enableFixture{dir: dir, file: filepath.Join(dir, "docker-compose.yaml"), images: map[string]bool{}}
+	f := &enableFixture{dir: dir, file: filepath.Join(dir, "docker-compose.yaml"), version: "1.2.3", images: map[string]bool{}}
 	if err := os.WriteFile(f.file, []byte(instanceCompose), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
-	orig := executablePath
-	executablePath = func() (string, error) { return binary, nil }
-	t.Cleanup(func() { executablePath = orig })
 	return f
 }
 
@@ -70,12 +70,29 @@ func (f *enableFixture) run(t *testing.T, handler func(*core.AppDeps, []string) 
 	var err error
 	testutil.WithPatchedAppDeps(t, testutil.TestDepsConfig{}, func(d *core.AppDeps) {
 		d.Runtime.LookPath = func(string) (string, error) { return "", errors.New("not found") } // never the real crontab
+		d.Version = f.version
 		d.Engine = &arktest.MockEngine{
-			RootlessFn:    rootlessIs(true),
-			ImageExistsFn: func(_ context.Context, ref string) (bool, error) { return f.images[ref], nil },
-			BuildImageFn: func(_ context.Context, req ark.BuildRequest) error {
+			RootlessFn: rootlessIs(true),
+			PullImageFn: func(_ context.Context, ref string) error {
+				f.pulls = append(f.pulls, ref)
+				f.images[ref] = true
+				return nil
+			},
+			BuildImageFn: func(context.Context, ark.BuildRequest) error {
 				f.builds++
-				f.images[req.Tag] = true
+				return nil
+			},
+			ImageTagsFn: func(_ context.Context, repo string) (map[string]string, error) {
+				tags := map[string]string{}
+				for ref := range f.images {
+					if strings.HasPrefix(ref, repo+":") {
+						tags[ref] = "sha256:1"
+					}
+				}
+				return tags, nil
+			},
+			RemoveImageFn: func(_ context.Context, ref string) error {
+				delete(f.images, ref)
 				return nil
 			},
 		}
@@ -134,27 +151,9 @@ func (f *enableFixture) loaded(t *testing.T) *ark.ComposeProject {
 	return &ark.ComposeProject{Project: project}
 }
 
-// staticBinary builds a tiny static ELF to stand in for ark-cli.
-func staticBinary(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	for name, content := range map[string]string{"go.mod": "module tiny\n\ngo 1.21\n", "main.go": "package main\n\nfunc main() {}\n"} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	bin := filepath.Join(dir, "ark-cli")
-	cmd := exec.Command("go", "build", "-o", bin, ".")
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOWORK=off", "GOFLAGS=")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
-	}
-	return bin
-}
-
 func TestEnableSchedulerInsertsServiceAndIsIdempotent(t *testing.T) {
-	f := newEnableFixture(t, staticBinary(t))
+	f := newEnableFixture(t)
+	f.images["ark-scheduler:0123456789ab"] = true
 	if err := f.run(t, RunEnableScheduler); err != nil {
 		t.Fatalf("first enable: %v", err)
 	}
@@ -162,8 +161,12 @@ func TestEnableSchedulerInsertsServiceAndIsIdempotent(t *testing.T) {
 	if err := f.run(t, RunEnableScheduler); err != nil {
 		t.Fatalf("second enable: %v", err)
 	}
-	if f.builds != 1 {
-		t.Fatalf("builds = %d, want 1 (second enable reuses the image)", f.builds)
+	const ref = "ghcr.io/bryanwieg/ark-cli:1"
+	if f.builds != 0 || !slices.Equal(f.pulls, []string{ref, ref}) {
+		t.Fatalf("builds = %d, pulls = %v, want %s pulled by each enable", f.builds, f.pulls, ref)
+	}
+	if len(f.images) != 1 || !f.images[ref] {
+		t.Fatalf("images left = %v, want only %s", f.images, ref)
 	}
 	if len(f.ups) != 2 || f.ups[0][0] != ark.SchedulerService || len(f.ups[0]) != 1 {
 		t.Fatalf("Up calls = %v, want ark-scheduler twice", f.ups)
@@ -180,7 +183,7 @@ func TestEnableSchedulerInsertsServiceAndIsIdempotent(t *testing.T) {
 	}
 	project := f.loaded(t)
 	svc := project.Project.Services[ark.SchedulerService]
-	if !project.HasScheduler() || !strings.HasPrefix(svc.Image, "ark-scheduler:") || publishedHealthPort(project) != HealthContainerPort {
+	if !project.HasScheduler() || svc.Image != ref || publishedHealthPort(project) != HealthContainerPort {
 		t.Fatalf("scheduler service = %+v", svc)
 	}
 	if tz := svc.Environment["TZ"]; tz == nil || *tz != "Europe/Berlin" {
@@ -197,12 +200,15 @@ func TestEnableSchedulerInsertsServiceAndIsIdempotent(t *testing.T) {
 }
 
 func TestEnableSchedulerKeepsPublishedHealthPort(t *testing.T) {
-	f := newEnableFixture(t, staticBinary(t))
-	if err := f.run(t, RunEnableScheduler, "--health-port", "9000"); err != nil {
+	f := newEnableFixture(t)
+	if err := f.run(t, RunEnableScheduler, "--image", "ark-scheduler:test", "--health-port", "9000", "--auto-update=false"); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.run(t, RunEnableScheduler); err != nil {
 		t.Fatal(err)
+	}
+	if image := f.loaded(t).Project.Services[ark.SchedulerService].Image; image != "ghcr.io/bryanwieg/ark-cli:1" {
+		t.Fatalf("image = %q, want the published one (--image is not kept)", image)
 	}
 	if got := publishedHealthPort(f.loaded(t)); got != 9000 {
 		t.Fatalf("health port = %d, want 9000", got)
@@ -216,27 +222,35 @@ func TestEnableSchedulerKeepsPublishedHealthPort(t *testing.T) {
 	if got := publishedHealthPort(f.loaded(t)); got != 0 {
 		t.Fatalf("health port = %d, want 0 (unpublished stays unpublished)", got)
 	}
+	autoUpdate := func() string {
+		return runtime.ServiceEnvValue(f.loaded(t).Project.Services[ark.SchedulerService], "ARK_SCHEDULER_AUTO_UPDATE")
+	}
+	if got := autoUpdate(); got != "false" {
+		t.Fatalf("ARK_SCHEDULER_AUTO_UPDATE = %q, want false (the opt-out is kept)", got)
+	}
+	if err := f.run(t, RunEnableScheduler, "--auto-update=true"); err != nil {
+		t.Fatal(err)
+	}
+	if got := autoUpdate(); got != "" {
+		t.Fatalf("ARK_SCHEDULER_AUTO_UPDATE = %q, want no entry", got)
+	}
 }
 
 func TestEnableSchedulerFailsBeforeAnyChange(t *testing.T) {
-	dynamic, err := filepath.EvalSymlinks("/bin/sh")
-	if err != nil {
-		t.Skip("no /bin/sh")
-	}
 	cases := []struct {
-		name, wantErr string
-		binary        func(t *testing.T) string
-		chdirAway     bool
-		args          []string
+		name, wantErr, version string
+		chdirAway              bool
+		args                   []string
 	}{
-		{"dynamic binary", "is dynamically linked", func(*testing.T) string { return dynamic }, false, nil},
-		{"port out of range", "Error: --health-port must be between 0 and 65535", staticBinary, false, []string{"--health-port", "70000"}},
-		{"negative port", "Error: --health-port must be between 0 and 65535", staticBinary, false, []string{"--health-port", "-1"}},
-		{"other working dir", "", staticBinary, true, nil}, // succeeds: schedules and state follow the compose file
+		{"dev build", "--image", "dev", false, nil},
+		{"port out of range", "Error: --health-port must be between 0 and 65535", "1.2.3", false, []string{"--health-port", "70000"}},
+		{"negative port", "Error: --health-port must be between 0 and 65535", "1.2.3", false, []string{"--health-port", "-1"}},
+		{"other working dir", "", "1.2.3", true, nil}, // succeeds: schedules and state follow the compose file
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newEnableFixture(t, tc.binary(t))
+			f := newEnableFixture(t)
+			f.version = tc.version
 			args := tc.args
 			if tc.chdirAway {
 				t.Chdir(t.TempDir())
@@ -252,18 +266,44 @@ func TestEnableSchedulerFailsBeforeAnyChange(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 				t.Fatalf("err = %v, want %q", err, tc.wantErr)
 			}
-			if f.text(t) != instanceCompose || f.builds != 0 || len(f.ups) != 0 {
-				t.Fatalf("changed something: builds=%d ups=%v\n%s", f.builds, f.ups, f.text(t))
+			if f.text(t) != instanceCompose || len(f.pulls) != 0 || len(f.ups) != 0 {
+				t.Fatalf("changed something: pulls=%v ups=%v\n%s", f.pulls, f.ups, f.text(t))
 			}
 			if _, err := os.Stat(filepath.Join(f.dir, ".ark-manage")); !os.IsNotExist(err) {
 				t.Fatalf(".ark-manage created: %v", err)
 			}
 		})
 	}
+
+	f := newEnableFixture(t)
+	f.version = "dev"
+	if err := f.run(t, RunEnableScheduler, "--image", ""); err == nil || !strings.Contains(err.Error(), "--image must not be empty") {
+		t.Fatalf("empty --image: err = %v", err)
+	}
+	if f.text(t) != instanceCompose || len(f.pulls) != 0 || len(f.ups) != 0 {
+		t.Fatalf("empty --image changed something: pulls=%v ups=%v\n%s", f.pulls, f.ups, f.text(t))
+	}
+	// A prebuilt image needs no released version.
+	if err := f.run(t, RunEnableScheduler, "--image", "ark-scheduler:test"); err != nil {
+		t.Fatalf("prebuilt image: %v", err)
+	}
+	if image := f.loaded(t).Project.Services[ark.SchedulerService].Image; image != "ark-scheduler:test" || f.builds != 0 || len(f.pulls) != 0 || len(f.ups) != 1 {
+		t.Fatalf("image = %q, builds = %d, pulls = %v, ups = %v, want ark-scheduler:test started without a build or pull", image, f.builds, f.pulls, f.ups)
+	}
+	if _, err := os.Stat(filepath.Join(f.dir, ".ark-manage", "build")); !os.IsNotExist(err) {
+		t.Fatalf("build dir created: %v", err)
+	}
+	f.images = map[string]bool{"ark-scheduler:latest": true, "ark-scheduler:v1": true}
+	if err := f.run(t, RunEnableScheduler, "--image", "ark-scheduler"); err != nil {
+		t.Fatalf("untagged image: %v", err)
+	}
+	if image := f.loaded(t).Project.Services[ark.SchedulerService].Image; image != "ark-scheduler" || len(f.images) != 1 || !f.images["ark-scheduler:latest"] {
+		t.Fatalf("image = %q, images left = %v, want ark-scheduler with only its latest tag kept", image, f.images)
+	}
 }
 
 func TestDisableSchedulerRemovesBlockWithGraceTimeout(t *testing.T) {
-	f := newEnableFixture(t, staticBinary(t))
+	f := newEnableFixture(t)
 	if err := f.run(t, RunEnableScheduler); err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +325,7 @@ func TestDisableSchedulerRemovesBlockWithGraceTimeout(t *testing.T) {
 }
 
 func TestDisableSchedulerNoopWhenAbsent(t *testing.T) {
-	f := newEnableFixture(t, "/nonexistent")
+	f := newEnableFixture(t)
 	if err := f.run(t, RunDisableScheduler); err != nil {
 		t.Fatalf("disable: %v", err)
 	}
@@ -295,7 +335,7 @@ func TestDisableSchedulerNoopWhenAbsent(t *testing.T) {
 }
 
 func TestEnableSchedulerRefusesComposeLinkOutsideDir(t *testing.T) {
-	f := newEnableFixture(t, staticBinary(t))
+	f := newEnableFixture(t)
 	outside := filepath.Join(t.TempDir(), "docker-compose.yaml")
 	if err := os.WriteFile(outside, []byte(instanceCompose), 0o644); err != nil {
 		t.Fatal(err)
@@ -310,17 +350,16 @@ func TestEnableSchedulerRefusesComposeLinkOutsideDir(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "outside") {
 		t.Fatalf("err = %v, want the outside-link refusal", err)
 	}
-	if got, _ := os.ReadFile(outside); string(got) != instanceCompose || f.builds != 0 || len(f.ups) != 0 {
-		t.Fatalf("changed something: builds=%d ups=%v\n%s", f.builds, f.ups, got)
+	if got, _ := os.ReadFile(outside); string(got) != instanceCompose || len(f.pulls) != 0 || len(f.ups) != 0 {
+		t.Fatalf("changed something: pulls=%v ups=%v\n%s", f.pulls, f.ups, got)
 	}
 }
 
 func TestEnableSchedulerWarnsAboutOldSchedulesFile(t *testing.T) {
 	const warning = "Warning: .ark-manage/schedules.yaml is no longer read; schedules live in docker-compose.yaml under x-ark-schedules. Recreate them with 'ark-cli create schedule' and delete the file."
-	binary := staticBinary(t)
 	for _, leftover := range []bool{true, false} {
 		t.Run(fmt.Sprintf("leftover=%v", leftover), func(t *testing.T) {
-			f := newEnableFixture(t, binary)
+			f := newEnableFixture(t)
 			old := filepath.Join(f.dir, ".ark-manage", "schedules.yaml")
 			if leftover {
 				if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil {

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"ark-cli/internal/backup"
+	"ark-cli/internal/cliupdate"
 	"ark-cli/internal/compose"
 	"ark-cli/internal/core"
 	"ark-cli/internal/create"
@@ -42,13 +43,14 @@ var CommandRegistry = []CommandRegistryEntry{
 	{Verb: "show", Object: "ini", Route: "show_ini", Handler: ini.RunShowIni, TopLevelHelp: []string{"show ini --instance <inst> --file <ini>     Print Game.ini or GameUserSettings.ini to the terminal"}},
 	{Verb: "reconfigure", Object: "instance", Route: "reconfigure", Handler: reconfigure.RunReconfigure, TopLevelHelp: []string{"reconfigure instance --instance <inst>      Update selected instance compose settings"}},
 	{Verb: "unset", Object: "ini", Route: "unset_ini", Handler: ini.RunUnsetIni, TopLevelHelp: []string{"unset ini --instance <inst> --file <ini> --section <s> --key <k>  Remove one INI key without an editor"}},
+	{Verb: "update", Object: "cli", Route: "update_cli", Handler: cliupdate.RunUpdateCLI, TopLevelHelp: []string{"update cli [--check]                        Install the newest ark-cli release of the current major"}},
 	{Verb: "update", Object: "instance", Route: "update", Handler: update.RunUpdate, TopLevelHelp: []string{"update instance [--instance <inst|all>]     Check/apply ARK image updates (local or remote)"}},
 	{Verb: "update", Object: "schedule", Route: "update_schedule", Handler: schedule.RunUpdateSchedule, TopLevelHelp: []string{"update schedule --name <name>               Update a managed schedule"}},
 	{Verb: "enable", Object: "schedule", Route: "enable_schedule", Handler: schedule.RunEnableSchedule, TopLevelHelp: []string{"enable schedule --name <name>               Enable a managed schedule"}},
 	{Verb: "disable", Object: "schedule", Route: "disable_schedule", Handler: schedule.RunDisableSchedule, TopLevelHelp: []string{"disable schedule --name <name>              Disable a managed schedule"}},
 	{Verb: "enable", Object: "remote-rcon", Route: "enable_remote_rcon", Handler: reconfigure.RunEnableRemoteRCON, TopLevelHelp: []string{"enable remote-rcon --instance <inst>        Publish RCON on all host interfaces"}},
 	{Verb: "disable", Object: "remote-rcon", Route: "disable_remote_rcon", Handler: reconfigure.RunDisableRemoteRCON, TopLevelHelp: []string{"disable remote-rcon --instance <inst>       Publish RCON on 127.0.0.1 only (default)"}},
-	{Verb: "enable", Object: "scheduler", Route: "enable_scheduler", Handler: scheduler.RunEnableScheduler, TopLevelHelp: []string{"enable scheduler                            Build and start the scheduler service (schedules, health)"}},
+	{Verb: "enable", Object: "scheduler", Route: "enable_scheduler", Handler: scheduler.RunEnableScheduler, TopLevelHelp: []string{"enable scheduler                            Pull and start the scheduler service (schedules, health)"}},
 	{Verb: "disable", Object: "scheduler", Route: "disable_scheduler", Handler: scheduler.RunDisableScheduler, TopLevelHelp: []string{"disable scheduler                           Stop and remove the scheduler service"}},
 	{Verb: "start", Object: "instance", Route: "start", Handler: compose.RunStart, TopLevelHelp: []string{"start instance --instance <inst|all>        Start compose service(s)"}},
 	{Verb: "stop", Object: "instance", Route: "stop", Handler: compose.RunStop, TopLevelHelp: []string{"stop instance --instance <inst|all>         Graceful stop via ark-server-stop.py"}},

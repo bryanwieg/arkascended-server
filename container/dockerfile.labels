@@ -3,8 +3,10 @@ FROM ${BASE_IMAGE}
 ARG ARK_SERVER_VERSION
 ARG ARK_BUILD_ID
 ARG ARK_RECIPE_ID
+ARG ARK_RECIPE_VERSION
 LABEL org.opencontainers.image.version=$ARK_SERVER_VERSION \
       org.opencontainers.image.description="Build ID: $ARK_BUILD_ID" \
       io.ark.server.version=$ARK_SERVER_VERSION \
       io.ark.server.build_id=$ARK_BUILD_ID \
-      io.ark.recipe=$ARK_RECIPE_ID
+      io.ark.recipe=$ARK_RECIPE_ID \
+      io.ark.recipe.version=$ARK_RECIPE_VERSION

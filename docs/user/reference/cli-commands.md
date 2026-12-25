@@ -18,7 +18,7 @@ Place these before `<verb> <object>`.
 | `-v <logfile>`, `-v=<logfile>`, `--verbose=<logfile>` | Verbose, and also write verbose output to `<logfile>`. |
 | `--runtime docker\|podman` | Container runtime. Default: `ARK_CONTAINER_RUNTIME`, else auto-detect from `PATH` (prefers Docker). |
 
-Every command checks the runtime first: daemon Docker 28.0+ or Podman 5.0+, and
+Every command checks the runtime: daemon Docker 28.0+ or Podman 5.0+, and
 `<runtime> compose version` must succeed (a Compose provider is required).
 
 Common flags:
@@ -118,7 +118,7 @@ sudo iptables -I DOCKER-USER -p tcp -m conntrack --ctorigdstport 28020 ! -s 203.
 ### start instance
 
 Start service(s) and wait until ready (log line `Server has completed startup
-and is now advertising for join.`). Never pulls: builds the `ark-server` image
+and is now advertising for join.`). Never pulls the `ark-server` image: builds it
 locally if missing and pins compose to `ark-server:<build-id>-<recipe-id>`
 (build takes ~15–25 min and needs the free space set by
 `ARK_BUILD_REQUIRED_FREE_GB`). Any non-`ark-server` image is an error. Refuses
@@ -212,6 +212,23 @@ compose back, restore the pre-update backup, start the old image, print
 remaining instances, exit 1. A failed build changes nothing: its error names the
 cause (e.g. `SteamCMD download failed: state is 0x6`) and ends with
 `no instances were changed`.
+
+### update cli
+
+Install the newest `ark-cli` release of the current major version over the
+running binary, after checking its SHA-256. When the binary cannot be replaced
+(e.g. it belongs to root), it is downloaded to your cache folder and the
+`sudo install` command to run is printed. A new major version is only named, with
+its URL: install it by hand.
+
+| Flag | Default | Description |
+|---|---|---|
+| `--check` | `false` | Only print the current, newest in major and newest overall versions. |
+
+Every other command except `run scheduler` does the same at its start, then runs
+on the new version. It asks GitHub at most once an hour, prints only to stderr,
+and only warns when it cannot replace the binary. `ARK_SKIP_UPDATE_CHECK=1` turns
+this off; `dev` builds never do it.
 
 ### remove instance
 
@@ -476,8 +493,7 @@ The history is packed as it grows, so a revision costs about 0.3 KB on the save
 volume. No revision is ever dropped.
 
 The history lives in the image's scripts, so an existing instance starts it on
-its first start with an image built by an ark-cli that has it. After upgrading
-ark-cli, rebuild with `ark-cli update instance --instance <name>` (it rebuilds
+its first start with an image whose recipe has it. Rebuild with `ark-cli update instance --instance <name>` (it rebuilds
 when the image recipe changed) and restart; the lines already in the files then
 show `origin unknown (present <first start>)`. Until the rebuild, `get ini`,
 `set ini`, `unset ini`, `show ini` and `show instance` say the image needs rebuilding.
@@ -762,17 +778,18 @@ and restart rules: [Schedule automatic backups](../how-to/schedule-backups.md).
 
 ### enable scheduler
 
-Build the image `ark-scheduler:<first 12 hex of the binary's sha256>` from the
-running `ark-cli` (`FROM scratch`, only the binary; nothing is pulled or
-published), write the `ark-scheduler` service into the compose file (replacing
+Pull the image `ghcr.io/bryanwieg/ark-cli:<major>` of this `ark-cli`'s major
+version, write the `ark-scheduler` service into the compose file (replacing
 an existing one; the instance blocks and your comments stay as they are), start
-it, and remove older `ark-scheduler` images. Idempotent: rerun it after
-upgrading `ark-cli`. It also removes the block the old `apply schedules` wrote
+it, and remove the local `ark-scheduler` images older `ark-cli` versions built.
+Idempotent: rerun it after upgrading `ark-cli` to a new major version. It also removes the block the old `apply schedules` wrote
 to your crontab, when a `crontab` binary exists; other crontab entries stay.
 
 | Flag | Default | Description |
 |---|---|---|
 | `--health-port` | current published port, else `8099` | Host port publishing the health endpoint (container port 8099). `0`: not published. |
+| `--image` | the published image | Run this image instead; it is not pulled first, and a later run without the flag goes back to the published one. Required for `dev` builds of `ark-cli`. |
+| `--auto-update` | current setting, else `true` | `false` turns the scheduler's [self-update](#run-scheduler) off. |
 | `--compose-file` | | |
 
 ```sh
@@ -781,7 +798,7 @@ ark-cli enable scheduler --health-port 18099
 ark-cli enable scheduler --health-port 0   # no host port
 ```
 
-Output: `Built scheduler image ark-scheduler:<hash>` (or `... is up to date`),
+Output: `Pulling scheduler image <image>` (not with `--image`),
 `Scheduler running (service ark-scheduler)`, and
 `Health endpoint: http://<hostname>:<port>/health` when published.
 
@@ -790,8 +807,6 @@ Requirements, each refused with an error:
 - The compose file must be a regular file in the compose directory; a symlink
   to a file elsewhere is refused (the scheduler mounts only the compose
   directory).
-- `ark-cli` must be statically linked (release builds are; build with
-  `CGO_ENABLED=0`).
 - The engine's unix socket must be known: `DOCKER_HOST` (`unix://`) or
   `/var/run/docker.sock` for Docker, the rootless socket for Podman
   (`systemctl --user enable --now podman.socket`), or `ARK_SCHEDULER_SOCKET`
@@ -804,8 +819,8 @@ next to it, or a restart by the scheduler recreates the instance with other
 values. The compose file must not interpolate a variable the scheduler service
 sets itself: `HOME`, `TMPDIR`, `TZ`, `DOCKER_HOST`, `COMPOSE_FILE`,
 `COMPOSE_PROJECT_NAME`, `ARK_CONTAINER_RUNTIME`, `ARK_BACKUP_DIR`,
-`ARK_LOG_RETENTION_DAYS`, `ARK_UPDATE_WEBHOOK_URL`. Inside the
-scheduler those resolve to its own values, whatever `.env` says.
+`ARK_LOG_RETENTION_DAYS`, `ARK_SCHEDULER_AUTO_UPDATE`, `ARK_UPDATE_WEBHOOK_URL`.
+Inside the scheduler those resolve to its own values, whatever `.env` says.
 
 The service it writes:
 
@@ -825,6 +840,7 @@ The service it writes:
   are yours. Rootless Docker and Podman: container root, which is your user.
 - Healthcheck `ark-cli check scheduler`, every minute (start period 3m).
 - `ARK_LOG_RETENTION_DAYS` when set on the host (rerun `enable scheduler` after changing it).
+- `ARK_SCHEDULER_AUTO_UPDATE=false` with `--auto-update=false`.
 - Container log saving into `<compose dir>/logs/<service>/` (see [run scheduler](#run-scheduler)).
 - On Docker only, a `logging:` cap (`driver: local`, `max-size: 50m`, `max-file: "3"`) on `ark-scheduler` and on each instance service that has no `logging:` key. An instance gets it at its next recreation. Under rootless Podman no `logging:` key is written.
 
@@ -848,8 +864,14 @@ or restart finish first. Logs `Scheduler started (TZ <tz>, schedules <path>)`,
 each run's `START`/`SUCCESS`/`FAIL` line, `Health: healthy` or
 `Health: unhealthy: <instance> <check>: <detail>; ...` (schedules as
 `schedule <name>`, compose errors as `compose`) when the result changes, and
-`Restarting <instance>: <checks>`. No flags; uses `COMPOSE_FILE` or
+`Restarting <instance>: <checks>`. Uses `COMPOSE_FILE` or
 `./docker-compose.yaml`.
+
+Self-update: at start and once an hour a scheduler on
+`ghcr.io/bryanwieg/ark-cli:<its major>` pulls that image. When it holds another
+version and no schedule is running, a one-off container (`run scheduler
+--recreate`) recreates the service on it. On any other image it never updates
+itself.
 
 Also saves the logs of every instance and of the scheduler itself to
 `<compose dir>/logs/<service>/<service>-YYYY-MM-DD.log` (UTC date), one line
@@ -861,11 +883,12 @@ Also saves the logs of every instance and of the scheduler itself to
 Print the scheduler's last health report
 (`<compose dir>/.ark-manage/state/scheduler/health.json`) as a table: one row
 per instance check and per schedule, a `log_capture` row (`ok`, or `fail` with
-the detail; empty for a report stored by an older `ark-cli`), then recent
-automatic restarts. Exit 1
-when the report is missing, older than 5 minutes, or unhealthy. Warns when the
-scheduler's image was not built from this `ark-cli`. The service uses it as
-its Docker healthcheck.
+the detail; empty for a report stored by an older `ark-cli`), then the last
+self-update check and recent automatic restarts. Exit 1
+when the report is missing, older than 5 minutes, or unhealthy. Only warns when
+the scheduler runs a locally built image of an older `ark-cli` or another major
+version than this `ark-cli`, when its self-update is off, or when its last
+self-update check failed. The service uses it as its Docker healthcheck.
 
 | Flag | Default | Description |
 |---|---|---|

@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	arkcontainer "ark-container"
 	"pkg/ark"
 )
 
@@ -28,7 +27,7 @@ var buildIDPattern = regexp.MustCompile(`^[0-9]+$`)
 
 // FetchSteamLatestBuildID returns ARK's latest public build ID: ARK_STEAM_BUILD_ID
 // when set, else what steam-build-id.sh reports from a SteamCMD container.
-func (s *Service) FetchSteamLatestBuildID(ctx context.Context, stateDir string) (string, error) {
+func (s *Service) FetchSteamLatestBuildID(ctx context.Context, stateDir string, recipe ResolvedRecipe) (string, error) {
 	if value := os.Getenv(SteamBuildIDEnv); value != "" {
 		if !buildIDPattern.MatchString(value) {
 			return "", fmt.Errorf("%s must be all digits, got %q", SteamBuildIDEnv, value)
@@ -37,7 +36,7 @@ func (s *Service) FetchSteamLatestBuildID(ctx context.Context, stateDir string) 
 	}
 	lookupCtx, cancel := context.WithTimeout(ctx, steamLookupTimeout)
 	defer cancel()
-	buildID, err := s.runSteamBuildIDLookup(lookupCtx, stateDir)
+	buildID, err := s.runSteamBuildIDLookup(lookupCtx, stateDir, recipe)
 	if err != nil && errors.Is(lookupCtx.Err(), context.DeadlineExceeded) {
 		return "", fmt.Errorf("SteamCMD lookup timed out after %s", steamLookupTimeout)
 	}
@@ -45,7 +44,7 @@ func (s *Service) FetchSteamLatestBuildID(ctx context.Context, stateDir string) 
 }
 
 // runSteamBuildIDLookup runs steam-build-id.sh in the arkascended-steamcmd image.
-func (s *Service) runSteamBuildIDLookup(ctx context.Context, stateDir string) (string, error) {
+func (s *Service) runSteamBuildIDLookup(ctx context.Context, stateDir string, recipe ResolvedRecipe) (string, error) {
 	if err := os.MkdirAll(stateDir, 0o755); err != nil {
 		return "", err
 	}
@@ -56,7 +55,7 @@ func (s *Service) runSteamBuildIDLookup(ctx context.Context, stateDir string) (s
 		return "", err
 	}
 	defer os.RemoveAll(dir)
-	if err := arkcontainer.Extract(dir); err != nil {
+	if err := recipe.Extract(dir); err != nil {
 		return "", err
 	}
 	filesDir := filepath.Join(dir, "files")

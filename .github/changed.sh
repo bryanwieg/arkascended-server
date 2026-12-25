@@ -32,7 +32,8 @@ in_group() {
 		container/* | tests/container/unit/* | tests/container/integration/* | tests/app/ark_cli/integration/* | \
 			tests/fixtures/lite_image/* | tests/helpers/* | tests/conftest.py | app/ark-cli/* | app/pkg/* | \
 			requirements-dev.txt | .github/build-image.sh | .github/workflows/* | .github/changed.sh | \
-			.github/release-version.py | tests/test_ci_workflows.py | tests/test_release_version.py)
+			.github/release-version.py | .github/release-images.dockerfile | \
+			tests/test_ci_workflows.py | tests/test_release_version.py)
 			return 0
 			;;
 		esac

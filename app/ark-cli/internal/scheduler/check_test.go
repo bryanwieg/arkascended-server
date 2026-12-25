@@ -1,10 +1,12 @@
 package scheduler
 
 // Tests: check scheduler with a missing, unreadable, stale, healthy and unhealthy report (exit and output),
-// the --json shape, and the warning when the compose file's scheduler image is not this binary's.
+// the --json shape, and the warnings when the compose file's scheduler runs a legacy image or another major, has
+// self-update off or failed its last self-update check.
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -16,22 +18,39 @@ import (
 	"ark-cli/internal/testutil"
 
 	"pkg/ark/health"
-	"pkg/ark/schedule"
 )
 
-// newCheckFixture is a compose dir with instance asa1 and a scheduler running image; the binary is a plain file.
-func newCheckFixture(t *testing.T, image string) (*enableFixture, string) {
+// newCheckFixture is a compose dir with instance asa1 and a scheduler running image.
+func newCheckFixture(t *testing.T, image string) *enableFixture {
 	t.Helper()
-	binary := filepath.Join(t.TempDir(), "ark-cli")
-	if err := os.WriteFile(binary, []byte("ark-cli build"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	f := newEnableFixture(t, binary)
+	f := newEnableFixture(t)
 	text := "services:\n  asa1:\n    image: ark-server:abc123\n  ark-scheduler:\n    image: " + image + "\n    labels:\n      ark.role: scheduler\n"
 	if err := os.WriteFile(f.file, []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return f, binary
+	return f
+}
+
+// turnSelfUpdateOff appends the opt-out to the scheduler, the last service of a newCheckFixture.
+func turnSelfUpdateOff(t *testing.T, f *enableFixture) {
+	t.Helper()
+	text, err := os.ReadFile(f.file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text = append(text, "    environment:\n      - ARK_SCHEDULER_AUTO_UPDATE=false\n"...)
+	if err := os.WriteFile(f.file, text, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func failedSelfUpdate() *health.SelfUpdate {
+	return &health.SelfUpdate{
+		Time:   time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+		Result: health.CheckFail,
+		Image:  "ghcr.io/bryanwieg/ark-cli:1",
+		Detail: "pull refused",
+	}
 }
 
 func writeHealthReport(t *testing.T, f *enableFixture, r health.Report) {
@@ -82,7 +101,7 @@ func TestCheckSchedulerReportErrors(t *testing.T) {
 		{"stale", `{"time": "2026-01-01T00:00:00Z", "healthy": true}`, "Error: scheduler health report is stale (last update 2026-01-01T00:00:00Z)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f, _ := newCheckFixture(t, "ark-scheduler:000000000000")
+			f := newCheckFixture(t, "ark-scheduler:000000000000")
 			path := healthPath(f.file)
 			if tc.content != "" {
 				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -106,7 +125,7 @@ func TestCheckSchedulerReportErrors(t *testing.T) {
 
 func TestCheckSchedulerHealthyAndUnhealthy(t *testing.T) {
 	for _, healthy := range []bool{true, false} {
-		f, _ := newCheckFixture(t, "ark-scheduler:000000000000")
+		f := newCheckFixture(t, "ark-scheduler:000000000000")
 		writeHealthReport(t, f, sampleReport(healthy))
 		var err error
 		out := testutil.CaptureStdout(t, func() {
@@ -128,11 +147,37 @@ func TestCheckSchedulerHealthyAndUnhealthy(t *testing.T) {
 				t.Fatalf("healthy=%v: output missing %q:\n%s", healthy, want, out)
 			}
 		}
+		if strings.Contains(out, "self-update") {
+			t.Fatalf("healthy=%v: self-update line without a check:\n%s", healthy, out)
+		}
+
+		// A failed self-update check and the opt-out warn; the result stays that of the health.
+		healthErr := err
+		g := newCheckFixture(t, "ghcr.io/bryanwieg/ark-cli:1")
+		turnSelfUpdateOff(t, g)
+		report := sampleReport(healthy)
+		report.SelfUpdate = failedSelfUpdate()
+		writeHealthReport(t, g, report)
+		var stderr string
+		out = testutil.CaptureStdout(t, func() {
+			stderr = testutil.CaptureStderr(t, func() { err = g.run(t, RunCheckScheduler) })
+		})
+		if fmt.Sprint(err) != fmt.Sprint(healthErr) {
+			t.Fatalf("healthy=%v: err = %v, want %v", healthy, err, healthErr)
+		}
+		if want := "Last self-update check at 2026-01-02T03:04:05Z: fail (ghcr.io/bryanwieg/ark-cli:1)"; !strings.Contains(out, want) {
+			t.Fatalf("healthy=%v: output missing %q:\n%s", healthy, want, out)
+		}
+		for _, want := range []string{"self-update is off", "last self-update check failed: pull refused"} {
+			if !strings.Contains(stderr, want) {
+				t.Fatalf("healthy=%v: stderr = %q, want %q", healthy, stderr, want)
+			}
+		}
 	}
 }
 
 func TestCheckSchedulerJSON(t *testing.T) {
-	f, _ := newCheckFixture(t, "ark-scheduler:000000000000")
+	f := newCheckFixture(t, "ark-scheduler:000000000000")
 	writeHealthReport(t, f, sampleReport(true))
 	var err error
 	out := testutil.CaptureStdout(t, func() {
@@ -152,41 +197,75 @@ func TestCheckSchedulerJSON(t *testing.T) {
 	if rcon := got["instances"].(map[string]any)["asa1"].(map[string]any)["checks"].(map[string]any)["rcon"]; rcon != "ok" {
 		t.Fatalf("instances.asa1.checks.rcon = %v", rcon)
 	}
+
+	report := sampleReport(true)
+	report.SelfUpdate = failedSelfUpdate()
+	writeHealthReport(t, f, report)
+	var stderr string
+	out = testutil.CaptureStdout(t, func() {
+		stderr = testutil.CaptureStderr(t, func() { err = f.run(t, RunCheckScheduler, "--json") })
+	})
+	if err != nil || !strings.Contains(stderr, "last self-update check failed: pull refused") {
+		t.Fatalf("err = %v, stderr = %q", err, stderr)
+	}
+	var printed health.Report
+	if err := json.Unmarshal([]byte(out), &printed); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, out)
+	}
+	if printed.SelfUpdate == nil || *printed.SelfUpdate != *report.SelfUpdate {
+		t.Fatalf("self_update = %+v, want %+v", printed.SelfUpdate, report.SelfUpdate)
+	}
 }
 
 func TestCheckSchedulerWarnsOnImageMismatch(t *testing.T) {
-	f, binary := newCheckFixture(t, "ark-scheduler:000000000000")
-	ref, err := schedule.ImageRef(binary)
-	if err != nil {
-		t.Fatal(err)
-	}
+	f := newCheckFixture(t, "ark-scheduler:000000000000")
 	writeHealthReport(t, f, sampleReport(true))
+	var err error
 	stderr := testutil.CaptureStderr(t, func() {
 		testutil.CaptureStdout(t, func() { err = f.run(t, RunCheckScheduler) })
 	})
-	want := "Warning: the scheduler runs ark-scheduler:000000000000; run 'ark-cli enable scheduler' to update it to " + ref
+	want := "Warning: the scheduler runs ark-scheduler:000000000000, which is no longer updated; run 'ark-cli enable scheduler'"
 	if err != nil || !strings.Contains(stderr, want) {
 		t.Fatalf("err = %v, stderr = %q, want %q", err, stderr, want)
 	}
 
-	// The same image, with ark-cli started through a symlink: no warning.
-	g, binary := newCheckFixture(t, ref)
-	link := filepath.Join(t.TempDir(), "ark-cli-link")
-	if err := os.Symlink(binary, link); err != nil {
-		t.Fatal(err)
-	}
-	executablePath = func() (string, error) { return link, nil }
-	writeHealthReport(t, g, sampleReport(true))
+	// The published image of this ark-cli's major: no warning until ark-cli moves to another major.
+	g := newCheckFixture(t, "ghcr.io/bryanwieg/ark-cli:1")
+	report := sampleReport(true)
+	report.SelfUpdate = failedSelfUpdate()
+	report.SelfUpdate.Result = "waiting"
+	writeHealthReport(t, g, report)
 	stderr = testutil.CaptureStderr(t, func() {
 		testutil.CaptureStdout(t, func() { err = g.run(t, RunCheckScheduler) })
 	})
 	if err != nil || strings.Contains(stderr, "Warning") {
 		t.Fatalf("err = %v, stderr = %q", err, stderr)
 	}
+	g.version = "2.0.0"
+	stderr = testutil.CaptureStderr(t, func() {
+		testutil.CaptureStdout(t, func() { err = g.run(t, RunCheckScheduler) })
+	})
+	want = "Warning: the scheduler runs ark-cli major 1 (ghcr.io/bryanwieg/ark-cli:1), but this ark-cli is major 2;"
+	if err != nil || !strings.Contains(stderr, want) {
+		t.Fatalf("err = %v, stderr = %q, want %q", err, stderr, want)
+	}
+
+	turnSelfUpdateOff(t, g)
+	want = "self-update is off; run 'ark-cli enable scheduler --auto-update=true'"
+	for _, version := range []string{"1.2.3", "2.0.0", "dev"} {
+		g.version = version
+		stderr = testutil.CaptureStderr(t, func() {
+			testutil.CaptureStdout(t, func() { err = g.run(t, RunCheckScheduler, "--json") })
+		})
+		if err != nil || !strings.Contains(stderr, want) {
+			t.Fatalf("ark-cli %s: err = %v, stderr = %q, want %q", version, err, stderr, want)
+		}
+	}
 }
 
 func TestCheckSchedulerNoImageWarningForUnmanagedImage(t *testing.T) {
-	f, _ := newCheckFixture(t, "ark-scheduler:dev") // the dev compose's image; enable scheduler would replace it
+	f := newCheckFixture(t, "ark-scheduler:dev") // the dev compose's image; enable scheduler would replace it
+	turnSelfUpdateOff(t, f)
 	writeHealthReport(t, f, sampleReport(true))
 	var err error
 	stderr := testutil.CaptureStderr(t, func() {

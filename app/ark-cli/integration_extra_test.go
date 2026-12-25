@@ -174,12 +174,11 @@ func TestCLIIntegrationStartPinsLatestAndNeverPulls(t *testing.T) {
 	}
 }
 
-// TestCLIIntegrationStartLocalBuildsWhenMissing ensures --local triggers a local build when images are missing.
-// - Expect: engine.BuildImage is invoked and start succeeds.
 func TestCLIIntegrationStartLocalBuildsWhenMissing(t *testing.T) {
 	tempDir := t.TempDir()
 	composePath := filepath.Join(tempDir, "docker-compose.yaml")
 	setEnv(t, "COMPOSE_FILE", composePath)
+	setEnv(t, "ARK_RECIPE", "../../container")
 	setEnv(t, "ARK_STEAM_BUILD_ID", "16491427")
 	if err := os.WriteFile(composePath, []byte("services:\n  asa1:\n    labels: {ark.port.asa: '27015'}\n    image: ark-server:latest\n"), 0o644); err != nil {
 		t.Fatalf("write compose: %v", err)

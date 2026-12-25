@@ -7,11 +7,13 @@ import (
 	"os/signal"
 	"syscall"
 
+	pkgcliupdate "pkg/ark/cliupdate"
 	"pkg/ark/host"
 	"pkg/ark/logcapture"
 	"pkg/ark/runtime"
 	"pkg/ark/sdkbackend"
 
+	"ark-cli/internal/cliupdate"
 	"ark-cli/internal/cmd"
 	"ark-cli/internal/compose"
 	"ark-cli/internal/core"
@@ -52,6 +54,8 @@ func (c *CLI) Run(args []string) error {
 			return
 		}
 
+		cliupdate.CheckAtStart(core.CurrentAppDeps(), remaining)
+
 		rt, rtErr := runtime.ResolveContainerRuntime(opts.runtime, core.CurrentAppDeps().Runtime.LookPath)
 		if rtErr != nil {
 			runErr = rtErr
@@ -63,12 +67,10 @@ func (c *CLI) Run(args []string) error {
 		// Create SDK backends for the resolved container runtime.
 		// Validate socket availability and daemon version before SDK init.
 		if rt == runtime.RuntimeDocker {
-			dockerHost, ok := host.HasDockerService()
-			if !ok {
-				runErr = fmt.Errorf("Error: Docker socket not found at /var/run/docker.sock and DOCKER_HOST is not set. Is Docker installed and running?")
+			if err := checkDockerSocket(); err != nil {
+				runErr = err
 				return
 			}
-			verboseLogf("[runtime] Docker host: %s\n", dockerHost)
 		}
 		engineFromEnv := runtime.EngineFromEnv()
 		if rt == runtime.RuntimePodman && engineFromEnv {
@@ -144,6 +146,15 @@ func (c *CLI) Run(args []string) error {
 	return runErr
 }
 
+func checkDockerSocket() error {
+	dockerHost, ok := host.HasDockerService()
+	if !ok {
+		return fmt.Errorf("Error: Docker socket not found at /var/run/docker.sock and DOCKER_HOST is not set. Is Docker installed and running?")
+	}
+	verboseLogf("[runtime] Docker host: %s\n", dockerHost)
+	return nil
+}
+
 func (c *CLI) Main(args []string) {
 	if err := c.Run(args); err != nil {
 		core.Die(err.Error())
@@ -152,6 +163,8 @@ func (c *CLI) Main(args []string) {
 
 func Main() {
 	deps := core.DefaultAppDeps()
+	deps.Version = version
+	deps.CLIUpdate = pkgcliupdate.New(version)
 	compose.WireDefaults(deps)
 	cmd.WireDefaults(deps)
 	core.SetCurrentAppDeps(deps)

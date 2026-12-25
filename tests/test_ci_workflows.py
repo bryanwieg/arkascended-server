@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import os
+import shlex
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -46,6 +50,7 @@ def test_change_groups() -> None:
             ".github/workflows/release.yml",
             ".github/changed.sh",
             ".github/release-version.py",
+            ".github/release-images.dockerfile",
             "tests/test_ci_workflows.py",
             "tests/test_release_version.py",
         ],
@@ -295,3 +300,67 @@ def test_smoke_gated_and_daily() -> None:
     assert minute.isdigit(), schedule
     assert hour.isdigit(), schedule
     assert rest == ["*", "*", "*"], schedule
+
+
+def _stubbed_command_env(repo: Path, stubs: dict[str, str], env: dict[str, str]) -> dict[str, str]:
+    bin_dir = repo / "stub-bin"
+    bin_dir.mkdir()
+    for name, script in stubs.items():
+        (bin_dir / name).write_text(f"#!/bin/bash\n{script}\n")
+        (bin_dir / name).chmod(0o755)
+    return {**os.environ, **env, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
+
+
+def test_next_release_run_finishes_releases_missing_images(
+    tmp_path: Path, run_cmd: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    git(tmp_path, "init", "-q")
+    commit(tmp_path, {"a": "1\n"})
+    for tag in ("cli-v0.8.0", "cli-v0.9.0", "cli-v1.0.0", "cli-v1.1.0"):
+        git(tmp_path, "tag", tag)
+    # Every release has its binary except 0.8.0, which lies behind the complete 0.9.0.
+    gh = '[ "$3" = cli-v0.8.0 ] || echo "ark-cli-${3#cli-v}-linux-amd64"'
+    missing = "ghcr.io/bryanwieg/*:1.0.0|ghcr.io/bryanwieg/ark-server-recipe:1.1.0|*:0.*"
+    docker = f"case $3 in {missing}) exit 1 ;; esac"
+    jobs = workflow("release.yml")["jobs"]
+    assert jobs["finish"]["permissions"]["packages"] == "read"
+    for name in ("finish-cli", "cli"):
+        assert jobs[name]["permissions"]["packages"] == "write", name
+    (step,) = [s for s in jobs["finish"]["steps"] if s.get("id") == "finish"]
+    output = tmp_path / "output"
+    env = {"GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(tmp_path / "summary")}
+    stub_env = _stubbed_command_env(tmp_path, {"gh": gh, "docker": docker}, env)
+    run_cmd(["bash", "-e", "-c", step["run"]], cwd=tmp_path, env=stub_env, capture_output=True)
+
+    assert json.loads(output.read_text().removeprefix("tags=")) == ["cli-v1.0.0", "cli-v1.1.0"]
+
+
+def test_release_of_older_version_pushes_only_its_own_tags(
+    tmp_path: Path, run_cmd: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    git(tmp_path, "init", "-q")
+    script = CHANGED.parent / "release-version.py"
+    commit(tmp_path, {"container/min-cli.txt": "1.0.0\n", ".github/release-version.py": script.read_text()})
+    for tag in ("cli-v1.0.0", "cli-v1.0.1", "cli-v1.1.0"):
+        git(tmp_path, "tag", tag)
+    pushes = tmp_path / "pushes"
+    docker = f'[ "$1" != push ] || echo "$2" >> {shlex.quote(str(pushes))}'
+    release = workflow("cli.yml")["jobs"]["release"]
+    assert release["permissions"]["packages"] == "write"
+    steps = release["steps"]
+    # Without the other tags image-tags would move X.Y and X back to an older release.
+    checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"] == {"ref": "${{ inputs.tag }}", "fetch-depth": 0}
+    ((push_index, push_step),) = [(i, step) for i, step in enumerate(steps) if "docker push" in step.get("run", "")]
+    (upload_index,) = [i for i, step in enumerate(steps) if "gh release upload" in step.get("run", "")]
+    assert push_index < upload_index
+    assert push_step["if"] == "${{ !startsWith(inputs.tag, 'cli-v0.') }}"
+    env = {"TAG": "cli-v1.0.1", "VERSION": "1.0.1", "BINARY": "ark-cli-1.0.1-linux-amd64"}
+    stub_env = _stubbed_command_env(tmp_path, {"docker": docker}, env)
+    run_cmd(["bash", "-e", "-c", push_step["run"]], cwd=tmp_path, env=stub_env, capture_output=True)
+
+    refs = pushes.read_text().split()
+    recipe, cli = "ghcr.io/bryanwieg/ark-server-recipe", "ghcr.io/bryanwieg/ark-cli"
+    # X.Y.Z comes last: release.yml looks up only that tag.
+    assert [ref for ref in refs if "ark-server-recipe:" in ref] == [f"{recipe}:1.0", f"{recipe}:1.0.1"]
+    assert [ref for ref in refs if "ark-cli:" in ref] == [f"{cli}:1.0", f"{cli}:1.0.1"]

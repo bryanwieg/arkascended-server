@@ -1,7 +1,8 @@
 # CLI pipeline: vet, test and lint on every PR (required checks; they skip when
 # no Go file changed or this content already passed); when called by
-# release.yml with a cli-v* tag, only builds the release binary and attaches it
-# to that GitHub release.
+# release.yml with a cli-v* tag, only builds the release: from 1.0.0 on it pushes
+# the recipe image and the ark-cli image to GHCR, then it attaches the binary to
+# that GitHub release.
 name: CLI
 
 on:
@@ -122,20 +123,21 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: write # publish the release images to GHCR
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag }}
+          fetch-depth: 0 # all tags, for image-tags
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.work
           cache-dependency-path: |
             go.work.sum
             app/**/go.sum
-      - name: Build and upload linux/amd64 binary
+      - name: Build linux/amd64 binary
         env:
           TAG: ${{ inputs.tag }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           version="${TAG#cli-v}"
           out="ark-cli-${version}-linux-amd64"
@@ -143,4 +145,36 @@ jobs:
             go build -trimpath -ldflags "-s -w -X main.version=${version}" -o "${GITHUB_WORKSPACE}/${out}" .)
           test "$("./${out}" --version)" = "${version}"
           sha256sum "${out}" > "${out}.sha256"
-          gh release upload "${TAG}" "${out}" "${out}.sha256" --clobber
+          echo "VERSION=${version}" >> "${GITHUB_ENV}"
+          echo "BINARY=${out}" >> "${GITHUB_ENV}"
+      - uses: docker/login-action@v4
+        if: ${{ !startsWith(inputs.tag, 'cli-v0.') }}
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Before the upload: an ark-cli that can be installed always finds its images.
+      - name: Build and push the release images
+        if: ${{ !startsWith(inputs.tag, 'cli-v0.') }}
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          # X.Y.Z last: release.yml looks only for that tag, so it must imply the moving ones.
+          image_tags=$(python3 .github/release-version.py image-tags --tag "${TAG}" | tac)
+          min_cli=$(cat container/min-cli.txt)
+          docker build -f .github/release-images.dockerfile --target recipe -t ark-server-recipe \
+            --build-arg "VERSION=${VERSION}" --build-arg "MIN_CLI=${min_cli}" .
+          docker build -f .github/release-images.dockerfile --target ark-cli -t ark-cli \
+            --build-arg "VERSION=${VERSION}" --build-arg "ARK_CLI_BINARY=${BINARY}" .
+          for image in ark-server-recipe ark-cli; do
+            for image_tag in ${image_tags}; do
+              docker tag "${image}" "ghcr.io/bryanwieg/${image}:${image_tag}"
+              docker push "ghcr.io/bryanwieg/${image}:${image_tag}"
+            done
+          done
+      - name: Upload the binary
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${TAG}" "${BINARY}" "${BINARY}.sha256" --clobber

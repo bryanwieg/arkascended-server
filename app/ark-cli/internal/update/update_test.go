@@ -18,8 +18,6 @@ import (
 	"pkg/ark/arktest"
 	"pkg/ark/runtime"
 	"pkg/ark/update"
-
-	arkcontainer "ark-container"
 )
 
 func writeUpdateComposeFixture(t *testing.T, composePath, seed string) {
@@ -48,6 +46,7 @@ func withLocalSteamCheck(
 	run func(),
 ) {
 	t.Helper()
+	testutil.SetEnv(t, update.RecipeEnv, recipeDir)
 	testutil.SetEnv(t, update.SteamBuildIDEnv, latestBuildID)
 	withPatchedAppDeps(t, func(d *core.AppDeps) {
 		d.Engine = &arktest.MockEngine{
@@ -55,7 +54,7 @@ func withLocalSteamCheck(
 				return map[string]string{
 					"io.ark.server.version":  currentVersion,
 					"io.ark.server.build_id": currentBuildID,
-					"io.ark.recipe":          arkcontainer.RecipeID(),
+					"io.ark.recipe":          testRecipe.ID(),
 				}, nil
 			},
 		}
@@ -227,6 +226,7 @@ func TestRunUpdateRebuildsLocalImageOncePerUniqueImage(t *testing.T) {
 	writeUpdateComposeFixture(t, composePath, seed)
 
 	rebuildCalls := 0
+	testutil.SetEnv(t, update.RecipeEnv, recipeDir)
 	testutil.SetEnv(t, update.SteamBuildIDEnv, "200")
 	withPatchedAppDeps(t, func(d *core.AppDeps) {
 		d.DiskUsageForPath = func(string) (int64, int64, error) { return 100 << 30, 100 << 30, nil }

@@ -18,7 +18,7 @@ import (
 
 // ServiceSettings are the host settings the ark-scheduler compose service is rendered from.
 type ServiceSettings struct {
-	Image       string // ark-scheduler:<hash>
+	Image       string // the published ark-cli image, or the --image ref
 	ComposeDir  string // absolute
 	Runtime     string // "docker" | "podman"
 	Socket      string // host socket path (no unix:// prefix)
@@ -32,6 +32,8 @@ type ServiceSettings struct {
 	WebhookURL  string // ARK_UPDATE_WEBHOOK_URL when set, else ""
 	// LogRetentionDays is ARK_LOG_RETENTION_DAYS when set, else "" (the scheduler's default applies).
 	LogRetentionDays string
+	// Only true writes ARK_SCHEDULER_AUTO_UPDATE, as false.
+	NoAutoUpdate bool
 }
 
 // HealthContainerPort is the scheduler's health endpoint port inside the container.
@@ -218,6 +220,9 @@ func serviceEnv(s ServiceSettings) []string {
 	}
 	if s.LogRetentionDays != "" {
 		env = append(env, "ARK_LOG_RETENTION_DAYS="+s.LogRetentionDays)
+	}
+	if s.NoAutoUpdate {
+		env = append(env, "ARK_SCHEDULER_AUTO_UPDATE=false")
 	}
 	return env
 }

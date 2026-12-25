@@ -57,7 +57,7 @@ Orchestration lives in a static Go binary (the CLI); runtime logic lives in
 Python scripts inside the container. Separate seams:
 
 - Host-side changes ship as a CLI release; the image changes only when the
-  build recipe embedded in the CLI does.
+  build recipe does.
 - Container scripts are tested in isolation, without the CLI.
 - Clear boundary: the CLI speaks Docker/Compose SDK calls; the container speaks
   process lifecycle and RCON.
@@ -121,11 +121,13 @@ Why instances are identified by the `ark.port.asa` label: every
 older rule, every service but the scheduler, made `--instance all` and the
 health monitor act on any sidecar.
 
-Why a local `FROM scratch` image of the running binary
-(`ark-scheduler:<sha256 prefix>`): the scheduler is always the same build as
-the host CLI, nothing is published, and the tag shows when an upgrade needs
-`enable scheduler` again. The binary must be static; `time/tzdata` is
-embedded so `TZ` works without OS files.
+Why a published image (`ghcr.io/bryanwieg/ark-cli:<major>`) that the scheduler
+updates itself: earlier releases built a local image from the host's binary, and
+every `ark-cli` upgrade needed `enable scheduler` again. A forgotten rerun left an
+old scheduler that rebuilt instances back to its older recipe. A one-off container
+does the recreate, because stopping the scheduler's own container would kill the
+process doing it. The image is `FROM scratch`, so the binary must be static;
+`time/tzdata` is embedded so `TZ` works without OS files.
 
 Schedule definitions live in the compose file under `x-ark-schedules:`, read
 with `LoadProject` and written with `SaveProject`; the scheduler rereads them
@@ -229,8 +231,9 @@ every stop into a forced kill without a save.
 image is published anywhere. *Why:* an image holding Studio Wildcard's server
 binaries is redistribution and risks a DMCA takedown (e.g. Apple against
 Docker-OSX on Docker Hub). Building on the host means this project distributes
-no ARK files. The recipe is embedded in the `ark-cli` binary, so no repo clone
-is needed.
+no ARK files. The recipe holds none either, so it is published as an image and
+pulled. *Why not embedded in `ark-cli`:* the host's and the scheduler's `ark-cli`
+can differ in version, and each would rebuild the server image to its own recipe.
 
 Server files live in immutable images, never a volume; only `ShooterGame/Saved`
 and clusters are volumes. *Why:* tools that kept server files on a volume and

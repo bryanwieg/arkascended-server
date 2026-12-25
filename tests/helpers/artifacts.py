@@ -194,8 +194,7 @@ def ensure_cli_binary(root: Path) -> Path:
     """Build ark-cli from the current source and return its path.
 
     Always rebuilds (Go only recompiles what changed, so an up-to-date binary takes about a
-    second): reusing any existing binary let CLI tests silently run stale code, including the
-    container files the binary bundles for `update instance` local builds.
+    second): reusing any existing binary let CLI tests silently run stale code.
     """
     path = cli_path(root)
     if not shutil.which("go"):

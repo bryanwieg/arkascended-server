@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"pkg/ark"
@@ -19,6 +20,8 @@ type Runner struct {
 	RunOne      func(ctx context.Context, s BackupSchedule) error // errors are logged, never stop the loop
 	Now         func() time.Time                                  // default time.Now
 	Logf        func(format string, args ...any)
+
+	busy sync.Mutex // held by the running schedule or by WhenIdle
 }
 
 // Run catches up once at start, then on each tick runs every enabled schedule of a known type due in (prev, now],
@@ -59,6 +62,17 @@ func (r *Runner) CatchUp(ctx context.Context, now time.Time) {
 		}
 		return !sched.Next(started.In(time.Local)).After(now.In(time.Local))
 	})
+}
+
+// WhenIdle runs fn while no schedule runs and holds new ones until fn returns. It returns false, without running fn,
+// when a schedule is running.
+func (r *Runner) WhenIdle(fn func()) bool {
+	if !r.busy.TryLock() {
+		return false
+	}
+	defer r.busy.Unlock()
+	fn()
+	return true
 }
 
 // Step runs schedules with Next(prev) <= now and returns now (the next prev).
@@ -102,9 +116,15 @@ func (r *Runner) runDue(ctx context.Context, due func(BackupSchedule, cron.Sched
 		if !due(s, sched) {
 			continue
 		}
-		// A shutdown signal must not abort a run midway.
-		if err := r.RunOne(context.WithoutCancel(ctx), s); err != nil {
+		if err := r.runExclusive(ctx, s); err != nil {
 			r.Logf("schedule %s failed: %v", s.Name, err)
 		}
 	}
+}
+
+func (r *Runner) runExclusive(ctx context.Context, s BackupSchedule) error {
+	r.busy.Lock()
+	defer r.busy.Unlock()
+	// A shutdown signal must not abort a run midway.
+	return r.RunOne(context.WithoutCancel(ctx), s)
 }

@@ -158,6 +158,7 @@ def prepare_test_env(
     env["ARK_TEST_IMAGE"] = image
     env["SHUTDOWN_WARNING_MINUTES"] = "0"
     env["ARK_PULL_POLICY"] = "never"
+    env["ARK_RECIPE"] = str(Path(__file__).resolve().parents[2] / "container")
 
     # Remove stale test resources before creating fresh ones
     prune_orphaned_test_resources(dc)

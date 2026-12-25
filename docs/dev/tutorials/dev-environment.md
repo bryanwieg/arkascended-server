@@ -24,7 +24,7 @@ cd arkascended-server
 ```
 
 Output: `app/ark-cli/ark-cli`, linked statically (`CGO_ENABLED=0 go build`, as releases are;
-`enable scheduler` copies it into a scratch image). The CLI test fixtures rebuild it on every run, so
+the scheduler image is a scratch image with only this file). The CLI test fixtures rebuild it on every run, so
 this step is only needed to use the CLI by hand.
 
 ## 3. Build the Docker image

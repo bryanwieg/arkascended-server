@@ -13,15 +13,17 @@ instances. The commands use `./docker-compose.yaml` (or `COMPOSE_FILE`); pass
 ark-cli enable scheduler
 ```
 
-Run it once. It builds the local image `ark-scheduler:<hash>` from the
-`ark-cli` binary you ran, adds the `ark-scheduler` service to
+Run it once. It pulls the image `ghcr.io/bryanwieg/ark-cli:<major>` for your
+`ark-cli`'s major version, adds the `ark-scheduler` service to
 `docker-compose.yaml` and starts it. It runs with your instances' compose
 project, so tools that show the project (Komodo, `docker compose ps`) show
 it too; `list instances` and `--instance all` ignore it.
 
-Rerun `ark-cli enable scheduler` after upgrading `ark-cli`: it rebuilds the
-image and recreates the service. `check scheduler` warns when the scheduler
-runs an image from an older binary.
+The scheduler checks for a newer release of its major version once an hour and
+updates itself when no schedule is running; `enable scheduler
+--auto-update=false` turns that off. Rerun `ark-cli enable scheduler` after
+upgrading `ark-cli` to a new major version; `check scheduler` warns when the two
+differ.
 
 Upgrading from an `ark-cli` that used `apply schedules`: that command is gone.
 `enable scheduler` removes the schedule block the old `ark-cli` wrote to your
@@ -37,8 +39,8 @@ Before enabling, check two things:
   it. The scheduler does not see your shell's environment, so an automatic
   restart would otherwise recreate an instance with other values. Do not use
   `HOME`, `TMPDIR`, `TZ`, `DOCKER_HOST`, `COMPOSE_FILE`,
-  `COMPOSE_PROJECT_NAME`, `ARK_CONTAINER_RUNTIME`, `ARK_BACKUP_DIR` or
-  `ARK_UPDATE_WEBHOOK_URL` in
+  `COMPOSE_PROJECT_NAME`, `ARK_CONTAINER_RUNTIME`, `ARK_BACKUP_DIR`,
+  `ARK_SCHEDULER_AUTO_UPDATE` or `ARK_UPDATE_WEBHOOK_URL` in
   `${VAR}` references: the scheduler sets these itself, whatever `.env` says.
 - `docker-compose.yaml` must be a regular file in that directory, not a link
   to a file elsewhere: the scheduler mounts only the compose directory.
@@ -233,6 +235,9 @@ Response:
 - `restarts` lists the automatic restarts of the last hour; `error` is set on
   a restart that failed.
 - `error` (top level) is set when the compose project could not be read.
+- `self_update` holds the last self-update check (`time`, `image`, `version`,
+  `detail`, and `result`: `current`, `updating`, `waiting` or `fail`). It never
+  changes `healthy`, and is absent when self-update is off or does not apply.
 - Status `200` while the report is fresh, whatever `healthy` says, so one bad
   instance does not fail every per-instance check. Status `503` when there is
   no report yet or it is older than 5 minutes.

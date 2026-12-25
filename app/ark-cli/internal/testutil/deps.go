@@ -113,9 +113,9 @@ func FillTestDefaults(d *core.AppDeps, cfg TestDepsConfig) {
 		d.BackupService = bs
 	}
 	if cfg.WireUpdateService && d.UpdateService == nil {
-		us := update.New(d.Engine, d.ComposeService, d.Lifecycle, d.Logger)
-		us.DiskUsage = d.DiskUsageForPath
-		d.UpdateService = us
+		d.UpdateService = update.New(d.Engine, d.ComposeService, d.Lifecycle, d.Logger)
+		d.UpdateService.DiskUsage = d.DiskUsageForPath
+		d.UpdateService.Version = d.Version
 	}
 	if cfg.WireScheduleService && d.ScheduleService == nil {
 		d.ScheduleService = schedule.New(RepoRoot(), d.Logger)

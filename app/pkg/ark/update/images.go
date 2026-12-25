@@ -14,35 +14,15 @@ import (
 )
 
 // RemoveOldImages removes every local ARK server image except the ones keep refers
-// to, every server-files image except the current recipe's for a kept image's ARK
-// build, ARK's build cache (pruneArkBuildCache), base image tags other
-// than the current recipe's, then dangling images. Only repositories of
+// to, ARK's build cache (pruneArkBuildCache), then dangling images. With a recipe it
+// also removes every server-files image except the recipe's for a kept image's ARK
+// build, and base image tags other than the recipe's. Only repositories of
 // ARK images (labelled io.ark.server.build_id) are touched; other services' images
 // are left alone. No tag of an image a container uses (any project, running or
 // stopped) is removed. Returns the removed
 // references; errors are collected so one failure doesn't stop the rest.
-func (s *Service) RemoveOldImages(ctx context.Context, keep []string) ([]string, error) {
-	keepRefs := map[string]bool{}
-	repos := []string{}
-	pinned := map[string]bool{}
-	for _, ref := range keep {
-		repo, normalized, ok := splitImageRef(ref)
-		if !ok {
-			pinned[repo] = true // a digest pin can't be matched to tags; leave its repository alone
-			continue
-		}
-		labels, err := s.engine.ImageLabels(ctx, normalized)
-		buildID := labels["io.ark.server.build_id"]
-		if err != nil || buildID == "" {
-			continue // not an ARK image, or not pulled yet (cleaned after the next start)
-		}
-		keepRefs[normalized] = true
-		keepRefs[LocalFilesImageRef(buildID)] = true // the next build for this ARK build starts from it
-		if !slices.Contains(repos, repo) {
-			repos = append(repos, repo)
-		}
-	}
-	repos = slices.DeleteFunc(repos, func(r string) bool { return pinned[r] })
+func (s *Service) RemoveOldImages(ctx context.Context, keep []string, recipe *ResolvedRecipe) ([]string, error) {
+	repos, buildIDs := s.keptArkImages(ctx, keep)
 	var errs []error
 	// First: the files images' creation times anchor their builds' context uploads.
 	if _, err := s.pruneArkBuildCache(ctx, time.Time{}); err != nil {
@@ -57,8 +37,17 @@ func (s *Service) RemoveOldImages(ctx context.Context, keep []string) ([]string,
 	if err != nil {
 		return nil, errors.Join(append(errs, fmt.Errorf("list images containers use: %w", err))...)
 	}
-	repos = append(repos, FilesImageRepo, arkcontainer.BaseImageRepo)
-	keepRefs[arkcontainer.BaseImageRef()] = true // older base tags only untag: kept images still use their layers
+	keepRefs := map[string]bool{}
+	for ref, buildID := range buildIDs {
+		keepRefs[ref] = true
+		if recipe != nil {
+			keepRefs[LocalFilesImageRef(buildID, *recipe)] = true // the next build for this ARK build starts from it
+		}
+	}
+	if recipe != nil {
+		repos = append(repos, FilesImageRepo, arkcontainer.BaseImageRepo)
+		keepRefs[recipe.BaseImageRef()] = true // older base tags only untag: kept images still use their layers
+	}
 
 	var removed []string
 	for _, repo := range repos {
@@ -92,6 +81,30 @@ func (s *Service) RemoveOldImages(ctx context.Context, keep []string) ([]string,
 		errs = append(errs, fmt.Errorf("prune dangling images: %w", err))
 	}
 	return removed, errors.Join(errs...)
+}
+
+// keptArkImages returns the repositories to clean and the ARK build ID of each ARK
+// image keep refers to, by its "repo:tag" form.
+func (s *Service) keptArkImages(ctx context.Context, keep []string) (repos []string, buildIDs map[string]string) {
+	buildIDs = map[string]string{}
+	pinned := map[string]bool{}
+	for _, ref := range keep {
+		repo, normalized, ok := splitImageRef(ref)
+		if !ok {
+			pinned[repo] = true // a digest pin can't be matched to tags; leave its repository alone
+			continue
+		}
+		labels, err := s.engine.ImageLabels(ctx, normalized)
+		buildID := labels["io.ark.server.build_id"]
+		if err != nil || buildID == "" {
+			continue // not an ARK image, or not pulled yet (cleaned after the next start)
+		}
+		buildIDs[normalized] = buildID
+		if !slices.Contains(repos, repo) {
+			repos = append(repos, repo)
+		}
+	}
+	return slices.DeleteFunc(repos, func(r string) bool { return pinned[r] }), buildIDs
 }
 
 // contextAnchorWindow is how long before a files image's creation its build's

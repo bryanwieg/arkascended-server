@@ -28,8 +28,19 @@ import (
 	arkcontainer "ark-container"
 )
 
+const recipeDir = "../../../../container"
+
+// testRecipe is recipeDir, loaded once for this package's tests.
+var testRecipe = func() *arkcontainer.Recipe {
+	recipe, err := arkcontainer.Load(os.DirFS(recipeDir))
+	if err != nil {
+		panic(err)
+	}
+	return recipe
+}()
+
 // newImage is the image `update instance` builds for Steam build 200.
-var newImage = update.LocalImageRef("200")
+var newImage = update.LocalImageRef("200", update.ResolvedRecipe{Recipe: testRecipe})
 
 // stopReasonExit is the exit code of ark-stop-reason.py in runLocalUpdate (127: an image without it).
 var stopReasonExit = 0
@@ -44,6 +55,7 @@ func runLocalUpdate(t *testing.T, args []string, startFails bool, extra ...func(
 	writeUpdateComposeFixture(t, composePath, "name: test\nservices:\n  asa1:\n    labels: {ark.port.asa: '27015'}\n    image: ark-server:100\n")
 	var calls []string
 	var runErr error
+	testutil.SetEnv(t, update.RecipeEnv, recipeDir)
 	testutil.SetEnv(t, update.SteamBuildIDEnv, "200")
 	withPatchedAppDeps(t, func(d *core.AppDeps) {
 		d.Engine = &arktest.MockEngine{
@@ -52,7 +64,7 @@ func runLocalUpdate(t *testing.T, args []string, startFails bool, extra ...func(
 				buildID, _, _ := strings.Cut(strings.TrimPrefix(image, "ark-server:"), "-")
 				versions := map[string]string{"100": "98.6", "200": "98.9"}
 				return map[string]string{
-					"io.ark.server.build_id": buildID, "io.ark.server.version": versions[buildID], "io.ark.recipe": arkcontainer.RecipeID(),
+					"io.ark.server.build_id": buildID, "io.ark.server.version": versions[buildID], "io.ark.recipe": testRecipe.ID(),
 				}, nil
 			},
 		}

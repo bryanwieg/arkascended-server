@@ -96,7 +96,7 @@ func RunStartRequest(d *core.AppDeps, req startCommandRequest) error {
 		core.Infof("Started %d service(s) and confirmed ready: %s\n", len(plan.Services), strings.Join(plan.Services, ", "))
 	}
 	// Starting recreates containers on their current image, so superseded images may now be unused.
-	RemoveOldImages(d, plan.ComposeFile)
+	RemoveOldImages(d, plan.ComposeFile, nil)
 	return nil
 }
 

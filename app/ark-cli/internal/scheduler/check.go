@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"time"
 
 	"ark-cli/internal/compose"
@@ -15,6 +15,7 @@ import (
 
 	"pkg/ark"
 	"pkg/ark/health"
+	"pkg/ark/runtime"
 	"pkg/ark/schedule"
 )
 
@@ -39,6 +40,7 @@ func RunCheckScheduler(d *core.AppDeps, args []string) error {
 	case time.Since(report.Time) > health.ReportStaleAfter:
 		return fmt.Errorf("Error: scheduler health report is stale (last update %s)", report.Time.Format(time.RFC3339))
 	}
+	warnSelfUpdateFailed(report.SelfUpdate)
 	if *jsonFlag {
 		if err := core.PrintJSONOutput(report); err != nil { // a core.SchedulerHealthJSON (alias; a conversion trips unconvert)
 			return err
@@ -52,7 +54,6 @@ func RunCheckScheduler(d *core.AppDeps, args []string) error {
 	return nil
 }
 
-// printReport prints the report as a table of checks, then the compose error and recent restarts.
 func printReport(r health.Report) {
 	core.Infof("Health report of %s\n", r.Time.Format(time.RFC3339))
 	rows := [][]string{{"INSTANCE", "STATE", "CHECK", "RESULT", "DETAIL"}}
@@ -67,6 +68,9 @@ func printReport(r health.Report) {
 	}
 	rows = append(rows, []string{"-", "-", "log_capture", r.LogCapture, r.LogCaptureDetail})
 	core.PrintTable(rows)
+	if u := r.SelfUpdate; u != nil {
+		core.Infof("Last self-update check at %s: %s (%s)\n", u.Time.Format(time.RFC3339), u.Result, u.Image)
+	}
 	if r.Error != "" {
 		core.Infof("Compose error: %s\n", r.Error)
 	}
@@ -79,34 +83,45 @@ func printReport(r health.Report) {
 	}
 }
 
-// warnImageMismatch warns when the compose file's scheduler image was not built from this binary. Silent when
-// either cannot be read: the check is about health, the image tag is a hint. Silent too for an image enable
-// scheduler did not name (such as the dev compose's ark-scheduler:dev): enable would replace that service.
-// managedImageRE matches the image names schedule.ImageRef gives.
-var managedImageRE = regexp.MustCompile(`^` + regexp.QuoteMeta(schedule.ImageRepo) + `:[0-9a-f]{12}$`)
+func warnSelfUpdateFailed(u *health.SelfUpdate) {
+	if u != nil && u.Result == health.CheckFail {
+		core.Warnf("Warning: the scheduler's last self-update check failed: %s\n", u.Detail)
+	}
+}
 
+var (
+	legacyImageRE = regexp.MustCompile(`^` + regexp.QuoteMeta(schedule.LegacyImageRepo) + `:[0-9a-f]{12}$`)
+	// releaseImageRE matches the X, X.Y and X.Y.Z tags of a release and captures the major.
+	releaseImageRE = regexp.MustCompile(`^` + regexp.QuoteMeta(schedule.ImageRepo) + `:(0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){0,2}$`)
+)
+
+// warnImageMismatch is silent when the project does not load: the check is about health, the image is a hint.
+// Silent too for an image that is neither legacy nor published (such as the dev compose's ark-scheduler:dev):
+// enable scheduler would replace the user's choice.
 func warnImageMismatch(d *core.AppDeps, composeFile string) {
 	project, err := d.ComposeService.LoadProject(d.Context(), composeFile)
 	if err != nil || !project.HasScheduler() {
 		return
 	}
-	exe, err := executablePath()
+	service := project.Project.Services[ark.SchedulerService]
+	image := service.Image
+	if legacyImageRE.MatchString(image) {
+		core.Warnf("Warning: the scheduler runs %s, which is no longer updated; run 'ark-cli enable scheduler' to switch it to the published image\n", image)
+		return
+	}
+	release := releaseImageRE.FindStringSubmatch(image)
+	if release == nil {
+		return
+	}
+	if runtime.ServiceEnvValue(service, "ARK_SCHEDULER_AUTO_UPDATE") == "false" {
+		core.Warnf("Warning: the scheduler's self-update is off; run 'ark-cli enable scheduler --auto-update=true' to turn it on\n")
+	}
+	version, err := ark.ParseVersion(d.Version)
 	if err != nil {
 		return
 	}
-	binary, err := filepath.EvalSymlinks(exe)
-	if err != nil {
-		return
-	}
-	ref, err := schedule.ImageRef(binary)
-	if err != nil {
-		return
-	}
-	image := project.Project.Services[ark.SchedulerService].Image
-	if !managedImageRE.MatchString(image) {
-		return
-	}
-	if image != ref {
-		core.Warnf("Warning: the scheduler runs %s; run 'ark-cli enable scheduler' to update it to %s\n", image, ref)
+	if own := strconv.Itoa(version.Major); release[1] != own {
+		core.Warnf("Warning: the scheduler runs ark-cli major %s (%s), but this ark-cli is major %s; 'ark-cli enable scheduler' switches it to %s\n",
+			release[1], image, own, schedule.ImageRef(version))
 	}
 }

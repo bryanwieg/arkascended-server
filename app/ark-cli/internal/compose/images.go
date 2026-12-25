@@ -9,7 +9,7 @@ import (
 // RemoveOldImages drops ARK images that neither the compose services nor any
 // instance's previous image (kept for rollback while a rollout runs) reference,
 // once no container uses them. A failure only warns: the command it follows has already succeeded.
-func RemoveOldImages(d *core.AppDeps, composeFile string) {
+func RemoveOldImages(d *core.AppDeps, composeFile string, recipe *update.ResolvedRecipe) {
 	if d.UpdateService == nil || d.Engine == nil {
 		return // not wired (CLI tests that don't use images)
 	}
@@ -35,7 +35,7 @@ func RemoveOldImages(d *core.AppDeps, composeFile string) {
 			keep = append(keep, st.PreviousImage)
 		}
 	}
-	removed, err := d.UpdateService.RemoveOldImages(d.Context(), keep)
+	removed, err := d.UpdateService.RemoveOldImages(d.Context(), keep, recipe)
 	for _, ref := range removed {
 		core.Infof("Removed old image %s\n", ref)
 	}

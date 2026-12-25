@@ -6,6 +6,7 @@ import (
 
 	"pkg/ark"
 	"pkg/ark/backup"
+	"pkg/ark/cliupdate"
 	"pkg/ark/health"
 	"pkg/ark/host"
 	"pkg/ark/lifecycle"
@@ -17,6 +18,7 @@ import (
 // AppDeps groups side-effecting seams and top-level CLI wiring so tests can
 // inject behavior without patching package globals directly.
 type AppDeps struct {
+	Version         string // ark-cli's own version, or dev
 	Ctx             context.Context
 	Logger          *slog.Logger
 	Engine          ark.ContainerEngine
@@ -25,6 +27,7 @@ type AppDeps struct {
 	Lifecycle       *lifecycle.Service
 	BackupService   *backup.Service
 	UpdateService   *update.Service
+	CLIUpdate       *cliupdate.Service // nil skips the check at the start
 	ScheduleService *schedule.Service
 
 	// Host kernel config and port check seams

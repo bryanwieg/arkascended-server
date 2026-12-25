@@ -30,7 +30,7 @@ count. Each group includes its own workflow file and `changed.sh`.
 | Group | Paths (summary) |
 |---|---|
 | `python` | `*.py`, `ruff.toml` |
-| `go` | `app/**`, `container/**` (embedded in `ark-cli`), `go.work*`, `.golangci.yml` |
+| `go` | `app/**`, `container/**` (holds the Go module that loads the recipe), `go.work*`, `.golangci.yml` |
 | `unit` | `container/**`, `app/ark-cli/**`, `app/pkg/**`, container and CLI tests, the lite image, the CI scripts and their tests, `release.yml` |
 | `smoke` | what the image build and a start/stop use: `container/base.dockerfile`, `container/dockerfile.files`, `container/dockerfile`, the build and install files, the start/stop runtime scripts and their slow tests, the test framework, `run-tests.py`, `requirements-dev.txt`, `.github/build-image.sh`. A smoke path is always a unit path too |
 
@@ -56,7 +56,7 @@ runs only `release.yml` and, when `container/base.dockerfile` changed,
 | Workflow | Triggers | Does |
 |---|---|---|
 | `python.yml`, `version.yml` | PR; manual (bot branches) | the checks above |
-| `cli.yml` | PR; manual (bot branches); called by `release.yml` with a tag | the checks above; with a tag only: builds static `ark-cli-<version>-linux-amd64` with the version stamped, checks `--version`, uploads it plus `.sha256` to the GitHub release |
+| `cli.yml` | PR; manual (bot branches); called by `release.yml` with a tag | the checks above; with a tag only: builds static `ark-cli-<version>-linux-amd64` with the version stamped, checks `--version`, from 1.0.0 on pushes the [release images](#releases), then uploads the binary plus `.sha256` to the GitHub release |
 | `image.yml` | PR; manual; daily 06:17 UTC; push to `main` touching `container/base.dockerfile` | `unit` and `smoke` on PRs and dispatched branches; daily `smoke` on `main` (job `alert` opens an issue on failure); `publish-base` on `main` (below) |
 | `release.yml` | push to `main`; manual (started by `auto-merge.yml`) | see [releases](#releases) |
 | `base-refresh.yml` | 07:00 UTC on the 1st of each month; manual | See [base image refresh](#base-image-refresh). |
@@ -77,13 +77,16 @@ write`) and pushes it. Other branches build the base locally when GHCR lacks it
 and publish nothing.
 
 No ARK image is published: `ark-cli` builds `ark-server:<steam-build-id>` on each
-host from its embedded recipe (see [image build](image-build.md)).
+host from the published recipe (see [image build](image-build.md)).
 
 ## Releases
 
 One release, `ark-cli`, tagged `cli-v<semver>`, covers the whole repository
-except `app/ark-web` (scope `web`). The image recipe in `container/` is embedded
-in `ark-cli`, so recipe changes reach hosts only through a CLI release. The
+except `app/ark-web` (scope `web`). From 1.0.0 on each
+release publishes two images, tagged `X.Y.Z`, `X.Y` and `X`
+(`.github/release-images.dockerfile`): `ghcr.io/bryanwieg/ark-server-recipe` (the
+image recipe in `container/`) and `ghcr.io/bryanwieg/ark-cli` (what the scheduler
+runs). So recipe changes reach hosts only through a CLI release. The
 version is stamped with `-ldflags "-X main.version=..."`; `ark-cli --version`
 prints it (`dev` for local builds).
 
@@ -92,18 +95,19 @@ prints it (`dev` for local builds).
 Conventional Commit) and the latest `cli-v*` tag; the `version` check fails
 unless the description states exactly that, or no line when none is expected:
 
-- pre-1.0, a breaking change (`!`) or `feat` bumps the minor version; from 1.0 a
+- pre-1.0, a breaking change (`!`) or `feat` bumps the minor version, and a
+  breaking change may state `1.0.0` instead; from 1.0 a
   breaking change bumps the major;
 - `fix`, `perf`, `revert`, `deps`, `build` (image recipe changes, e.g. a
   GE-Proton update) bump the patch;
 - other types and scope `web` release nothing: no `Release:` line.
 
 `release.yml` (push to `main`, or `gh workflow run release.yml --ref main`)
-first finishes every `cli-v*` tag missing its GitHub release or binary. Then,
+first finishes every `cli-v*` tag missing its GitHub release, binary or (from 1.0.0 on) images. Then,
 for each first-parent commit on `main` after the latest tag, oldest first, whose
 merged PR states `Release: X.Y.Z`, it tags `cli-vX.Y.Z`, creates the GitHub
 release (PR title and link: the GitHub releases are the changelog) and calls
-`cli.yml` with the tag to attach the binary. Runs take turns (`concurrency:
+`cli.yml` with the tag to push the images and attach the binary. Runs take turns (`concurrency:
 release`).
 
 **Recovery:** a merged PR whose `Release:` line is wrong stops releases at that commit; later PRs wait. Fix that PR's description,

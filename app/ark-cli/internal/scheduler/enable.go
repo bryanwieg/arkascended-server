@@ -20,12 +20,13 @@ import (
 // executablePath is the running ark-cli binary; tests point it at a fixture.
 var executablePath = os.Executable
 
-// RunEnableScheduler builds the scheduler image from this binary, writes the ark-scheduler service into the
-// compose file (replacing an existing one) and starts it.
+// RunEnableScheduler writes the ark-scheduler service into the compose file (replacing an existing one) and
+// starts it, on the image --image names or else one built from this binary.
 func RunEnableScheduler(d *core.AppDeps, args []string) error {
-	fs := core.NewCommandFlagSet("enable scheduler", []string{"enable scheduler [--health-port <port>]"}, "Build the scheduler image from this ark-cli and add, refresh and start the ark-scheduler service.")
+	fs := core.NewCommandFlagSet("enable scheduler", []string{"enable scheduler [--health-port <port>] [--image <ref>]"}, "Add, refresh and start the ark-scheduler service on an image built from this ark-cli, or on a prebuilt one.")
 	composeFileFlag := fs.String("compose-file", "", "Path to docker-compose.yaml (default: ./docker-compose.yaml or COMPOSE_FILE).")
 	healthPort := fs.Int("health-port", HealthContainerPort, "Host port publishing the health endpoint (0 = not published; default: the current one, else 8099).")
+	fs.String("image", "", "Prebuilt scheduler image to run, not kept for later runs (default: build one from this ark-cli).")
 	if err := core.ParseNoPositionalArgs(fs, args); err != nil {
 		return err
 	}
@@ -40,7 +41,7 @@ func RunEnableScheduler(d *core.AppDeps, args []string) error {
 	if err != nil {
 		return err
 	}
-	ref, err := buildSchedulerImage(d, composeDir)
+	ref, err := schedulerImage(d, fs, composeDir)
 	if err != nil {
 		return err
 	}
@@ -114,6 +115,17 @@ func schedulerComposeDir(composeFile string) (string, error) {
 		}
 	}
 	return composeDir, nil
+}
+
+func schedulerImage(d *core.AppDeps, fs *flag.FlagSet, composeDir string) (string, error) {
+	if !flagGiven(fs, "image") {
+		return buildSchedulerImage(d, composeDir)
+	}
+	prebuilt := fs.Lookup("image").Value.String()
+	if prebuilt == "" {
+		return "", errors.New("Error: --image must not be empty")
+	}
+	return prebuilt, nil
 }
 
 // buildSchedulerImage builds ark-scheduler:<hash> from the running (static) binary unless it exists.

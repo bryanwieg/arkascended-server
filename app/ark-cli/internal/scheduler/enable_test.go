@@ -1,8 +1,8 @@
 package scheduler
 
-// Tests: enable scheduler inserts/refreshes one service block and ups it, keeps the health port, refuses a
-// dynamic binary or a bad port before any change, works from another working directory, warns about a
-// leftover schedules.yaml; disable removes the block with the stop_grace_period timeout and is a no-op when
+// Tests: enable scheduler inserts/refreshes one service block and ups it, keeps the health port but not --image,
+// refuses a dynamic binary, a bad port or an empty --image before any change, runs a prebuilt image without
+// building, works from another working directory, warns about a leftover schedules.yaml; disable removes the block with the stop_grace_period timeout and is a no-op when
 // absent.
 
 import (
@@ -198,11 +198,14 @@ func TestEnableSchedulerInsertsServiceAndIsIdempotent(t *testing.T) {
 
 func TestEnableSchedulerKeepsPublishedHealthPort(t *testing.T) {
 	f := newEnableFixture(t, staticBinary(t))
-	if err := f.run(t, RunEnableScheduler, "--health-port", "9000"); err != nil {
+	if err := f.run(t, RunEnableScheduler, "--image", "ark-scheduler:test", "--health-port", "9000"); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.run(t, RunEnableScheduler); err != nil {
 		t.Fatal(err)
+	}
+	if image := f.loaded(t).Project.Services[ark.SchedulerService].Image; !managedImageRE.MatchString(image) || !f.images[image] {
+		t.Fatalf("image = %q, want the one built from the binary (--image is not kept)", image)
 	}
 	if got := publishedHealthPort(f.loaded(t)); got != 9000 {
 		t.Fatalf("health port = %d, want 9000", got)
@@ -259,6 +262,24 @@ func TestEnableSchedulerFailsBeforeAnyChange(t *testing.T) {
 				t.Fatalf(".ark-manage created: %v", err)
 			}
 		})
+	}
+
+	f := newEnableFixture(t, dynamic)
+	if err := f.run(t, RunEnableScheduler, "--image", ""); err == nil || !strings.Contains(err.Error(), "--image must not be empty") {
+		t.Fatalf("empty --image: err = %v", err)
+	}
+	if f.text(t) != instanceCompose || f.builds != 0 || len(f.ups) != 0 {
+		t.Fatalf("empty --image changed something: builds=%d ups=%v\n%s", f.builds, f.ups, f.text(t))
+	}
+	// A prebuilt image needs no static binary.
+	if err := f.run(t, RunEnableScheduler, "--image", "ark-scheduler:test"); err != nil {
+		t.Fatalf("prebuilt image: %v", err)
+	}
+	if image := f.loaded(t).Project.Services[ark.SchedulerService].Image; image != "ark-scheduler:test" || f.builds != 0 || len(f.ups) != 1 {
+		t.Fatalf("image = %q, builds = %d, ups = %v, want ark-scheduler:test started without a build", image, f.builds, f.ups)
+	}
+	if _, err := os.Stat(filepath.Join(f.dir, ".ark-manage", "build")); !os.IsNotExist(err) {
+		t.Fatalf("build dir created: %v", err)
 	}
 }
 

@@ -9,7 +9,7 @@ from helpers.compose import pick_free_port
 from helpers.compose_client import compose_exec
 from python_on_whales import DockerClient
 
-pytestmark = [pytest.mark.container, pytest.mark.real_server, pytest.mark.usefixtures("remove_new_scheduler_images")]
+pytestmark = [pytest.mark.container, pytest.mark.real_server]
 
 SCHEDULER = "ark-scheduler"
 
@@ -19,15 +19,15 @@ def _skip_row(output: str, instance: str) -> bool:
 
 
 def test_update_schedule_runs_in_scheduler(
-    cli: Callable[..., object], compose_client: DockerClient, slow_test_protection
+    cli: Callable[..., object], compose_client: DockerClient, slow_test_protection, scheduler_image: str
 ) -> None:
     """An update schedule run inside the scheduler container reaches Steam over HTTPS.
 
     Scenario:
         A real instance is created; host update instance --check must show action skip
         (the test skips otherwise). The instance is started, an update schedule `upd`
-        created and the scheduler enabled. `/ark-cli run schedule --name upd` is executed
-        in the ark-scheduler container.
+        created and the scheduler enabled on the prebuilt test image, which carries its recipe.
+        `/ark-cli run schedule --name upd` is executed in the ark-scheduler container.
 
     Expected:
         - The exec exits zero and prints `SUCCESS upd`.
@@ -51,7 +51,7 @@ def test_update_schedule_runs_in_scheduler(
     cli("start", "instance", "--instance", instance)  # waits for ready
     image_before = compose_client.compose.ps(services=[instance])[0].image
     cli("create", "schedule", "update", "--instance", instance, "--name", "upd", "--cron", "0 4 * * *")
-    cli("enable", "scheduler", "--health-port", str(pick_free_port()))
+    cli("enable", "scheduler", "--image", scheduler_image, "--health-port", str(pick_free_port()))
 
     output = compose_exec(compose_client, SCHEDULER, ["/ark-cli", "run", "schedule", "--name", "upd"]) or ""
 

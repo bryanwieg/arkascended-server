@@ -14,7 +14,7 @@ from helpers.compose import pick_free_port
 from helpers.web_client import scheduler_health
 from python_on_whales import DockerClient
 
-pytestmark = [pytest.mark.container, pytest.mark.usefixtures("remove_new_scheduler_images")]
+pytestmark = pytest.mark.container
 
 SCHEDULER = "ark-scheduler"
 SCHEDULE = "pytest-sched-every-minute"
@@ -79,12 +79,13 @@ def test_scheduler_backup_and_health_end_to_end(
     cli: Callable[..., object],
     compose_client: DockerClient,
     wait_for: Callable[[str, int, Callable[[], bool]], None],
+    scheduler_image: str,
 ) -> None:
     """The scheduler container runs a scheduled backup and reports the instance's health.
 
     Scenario:
         A real instance is started; an every-minute backup schedule is created and the
-        scheduler enabled on a free health port. Once the scheduled archive exists the
+        scheduler enabled on the prebuilt test image and a free health port. Once the scheduled archive exists the
         schedule is removed, and an every-minute save schedule is run the same way. The instance is then stopped, started, and restarted while
         /health is polled every 5 s.
 
@@ -116,7 +117,7 @@ def test_scheduler_backup_and_health_end_to_end(
 
     # Scheduled backup by the scheduler container.
     cli("create", "schedule", "backup", "--instance", instance, "--name", SCHEDULE, "--cron", "* * * * *")
-    cli("enable", "scheduler", "--health-port", str(port))
+    cli("enable", "scheduler", "--image", scheduler_image, "--health-port", str(port))
     _wait_until(
         wait_for,
         "a scheduled archive and a successful run",

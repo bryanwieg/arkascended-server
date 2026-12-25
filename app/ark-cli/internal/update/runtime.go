@@ -89,7 +89,7 @@ func planAndApplyImageUpdates(
 	for i, u := range pending {
 		names[i] = u.Instance
 	}
-	core.Infof("Steam has ARK build %s; %s need(s) a new image. Building it (a download takes 15-25 minutes).\n",
+	core.Infof("Steam has ARK build %s; %s need(s) a new image.\n",
 		pending[0].BuildID, strings.Join(names, ", "))
 	built, err := d.UpdateService.BuildLocalImage(ctx, stateDir)
 	if err != nil {

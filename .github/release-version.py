@@ -102,7 +102,7 @@ def image_tags(tag: str) -> str:
     return "\n".join(names)
 
 
-def main() -> int:
+def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     check_cmd = sub.add_parser("check")
@@ -117,7 +117,11 @@ def main() -> int:
     sub.add_parser("latest")
     tags_cmd = sub.add_parser("image-tags")
     tags_cmd.add_argument("--tag", required=True)
-    args = parser.parse_args()
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = _parse_args()
     try:
         if args.command == "check":
             check(args.title, args.body_file.read_text(), args.latest_tag)

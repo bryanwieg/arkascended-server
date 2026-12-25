@@ -100,8 +100,16 @@ func TestBaseDockerfileCopiesNothingFromContext(t *testing.T) {
 }
 
 func TestFilesRecipeIDHashesTheFilesRecipe(t *testing.T) {
-	if !regexp.MustCompile(`^[0-9a-f]{12}$`).MatchString(FilesRecipeID()) {
-		t.Fatalf("FilesRecipeID() = %q, want 12 lowercase hex characters", FilesRecipeID())
+	filesID := func(fsys fs.FS) string {
+		loaded, err := Load(fsys)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return loaded.FilesID()
+	}
+	want := filesID(FS)
+	if !regexp.MustCompile(`^[0-9a-f]{12}$`).MatchString(want) {
+		t.Fatalf("FilesID() = %q, want 12 lowercase hex characters", want)
 	}
 	recipe := fstest.MapFS{}
 	err := fs.WalkDir(FS, ".", func(name string, entry fs.DirEntry, err error) error {
@@ -115,9 +123,8 @@ func TestFilesRecipeIDHashesTheFilesRecipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filesRecipeID(recipe)
-	if want != FilesRecipeID() {
-		t.Fatalf("filesRecipeID(copy of FS) = %q, FilesRecipeID() = %q", want, FilesRecipeID())
+	if got := filesID(recipe); got != want {
+		t.Fatalf("FilesID() of a copy of FS = %q, of FS = %q", got, want)
 	}
 	changed := func(name string) string {
 		edited := fstest.MapFS{}
@@ -125,7 +132,7 @@ func TestFilesRecipeIDHashesTheFilesRecipe(t *testing.T) {
 			edited[k] = v
 		}
 		edited[name] = &fstest.MapFile{Data: append(bytes.Clone(recipe[name].Data), "\n# changed"...)}
-		return filesRecipeID(edited)
+		return filesID(edited)
 	}
 	for _, name := range []string{"base.dockerfile", "dockerfile.files", "files/download.sh"} {
 		if changed(name) == want {

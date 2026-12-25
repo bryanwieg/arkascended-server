@@ -69,15 +69,15 @@ func (f *fakeImages) engine() *arktest.MockEngine {
 const filesRepo = FilesImageRepo
 const baseRepo = arkcontainer.BaseImageRepo
 
-var currentBase = arkcontainer.BaseImageRef()
+var currentBase = testRecipe.BaseImageRef()
 
 func arkLabels(buildID string) map[string]string {
 	return map[string]string{"io.ark.server.build_id": buildID}
 }
 
 func TestRemoveOldImagesKeepsTheFilesImageOfEachKeptBuild(t *testing.T) {
-	files200 := LocalFilesImageRef("200")
-	files100 := LocalFilesImageRef("100")
+	files200 := LocalFilesImageRef("200", testRecipe)
+	files100 := LocalFilesImageRef("100", testRecipe)
 	f := &fakeImages{
 		tags: map[string]map[string]string{
 			"ark-server": {
@@ -92,7 +92,7 @@ func TestRemoveOldImagesKeepsTheFilesImageOfEachKeptBuild(t *testing.T) {
 		},
 		labels: map[string]map[string]string{"ark-server:latest": arkLabels("200")},
 	}
-	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server"}, nil)
+	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server"}, &testRecipe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestRemoveOldImagesKeepsTheFilesImageOfEachKeptBuild(t *testing.T) {
 		},
 		labels: map[string]map[string]string{"ark-server:200-r": arkLabels("200"), "ark-server:100-r": arkLabels("100")},
 	}
-	removed, err = testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server:200-r", "ark-server:100-r"}, nil)
+	removed, err = testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server:200-r", "ark-server:100-r"}, &testRecipe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestRemoveOldImagesKeepsImagesAContainerUses(t *testing.T) {
 		labels: map[string]map[string]string{"arkserver/arkascended-server:200": arkLabels("200")},
 		inUse:  map[string]bool{"old": true},
 	}
-	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"docker.io/arkserver/arkascended-server:200"}, nil)
+	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"docker.io/arkserver/arkascended-server:200"}, &testRecipe)
 	if err != nil {
 		t.Fatalf("an image in use is skipped, not an error: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestRemoveOldImagesRemovesNothingWhenContainersCannotBeListed(t *testing.T)
 		labels:   map[string]map[string]string{"ark-server:latest": arkLabels("200")},
 		inUseErr: errors.New("daemon unavailable"),
 	}
-	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server:latest"}, nil)
+	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server:latest"}, &testRecipe)
 	if err == nil || len(removed) != 0 || len(f.tags["ark-server"]) != 2 {
 		t.Fatalf("expected an error and nothing removed, got removed %v, err %v", removed, err)
 	}
@@ -261,7 +261,7 @@ func TestPruneArkBuildCacheSelectsOnlyArkRecords(t *testing.T) {
 	const gib = int64(1) << 30
 	now := time.Now()
 	built := now.Add(-time.Hour)
-	filesImage := map[string]time.Time{LocalFilesImageRef("200"): built}
+	filesImage := map[string]time.Time{LocalFilesImageRef("200", testRecipe): built}
 	rec := func(id, desc string, size int64, created time.Time, parents ...string) ark.BuildCacheRecord {
 		return ark.BuildCacheRecord{ID: id, Description: desc, Size: size, CreatedAt: created, Parents: parents}
 	}
@@ -329,7 +329,7 @@ func TestPruneArkBuildCacheSelectsOnlyArkRecords(t *testing.T) {
 
 	t.Run("a files image without a creation time anchors nothing", func(t *testing.T) {
 		f := &fakeBuildCache{
-			filesImage: map[string]time.Time{LocalFilesImageRef("100"): {}, LocalFilesImageRef("200"): built},
+			filesImage: map[string]time.Time{LocalFilesImageRef("100", testRecipe): {}, LocalFilesImageRef("200", testRecipe): built},
 			records: []ark.BuildCacheRecord{
 				rec("http", httpCtx, 12*gib, built.Add(-3*time.Minute)),
 				rec("files", "COPY ark-files/x", 1, built),

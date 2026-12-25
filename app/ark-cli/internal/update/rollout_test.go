@@ -29,7 +29,13 @@ import (
 )
 
 // newImage is the image `update instance` builds for Steam build 200.
-var newImage = update.LocalImageRef("200")
+var newImage = func() string {
+	recipe, err := arkcontainer.Load(os.DirFS("../../../../container"))
+	if err != nil {
+		panic(err)
+	}
+	return update.LocalImageRef("200", update.ResolvedRecipe{Recipe: recipe})
+}()
 
 // stopReasonExit is the exit code of ark-stop-reason.py in runLocalUpdate (127: an image without it).
 var stopReasonExit = 0

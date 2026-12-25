@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	arkcontainer "ark-container"
 	"pkg/ark"
 	"pkg/ark/backup"
 	"pkg/ark/composeutil"
@@ -43,7 +42,7 @@ type BuildResult struct {
 }
 
 // BuildLocalImage builds ark-server:<Steam's current ARK build ID>-<recipe ID> (also tagged
-// :<version> and :latest) from the recipe embedded in this binary, downloading
+// :<version> and :latest) from recipe, downloading
 // the server with SteamCMD into stateDir/build/work. An existing image for that
 // build is returned without building.
 func (s *Service) BuildLocalImage(ctx context.Context, stateDir string, recipe ResolvedRecipe) (BuildResult, error) {
@@ -51,7 +50,7 @@ func (s *Service) BuildLocalImage(ctx context.Context, stateDir string, recipe R
 	if err != nil {
 		return BuildResult{}, fmt.Errorf("Error: cannot read ARK's current build from Steam: %w", err)
 	}
-	image := LocalImageRef(buildID)
+	image := LocalImageRef(buildID, recipe)
 	if result, ok, err := s.existingBuild(ctx, image, buildID); err != nil || ok {
 		return result, err
 	}
@@ -65,7 +64,7 @@ func (s *Service) BuildLocalImage(ctx context.Context, stateDir string, recipe R
 			result = existing
 			return err
 		}
-		built, err := s.buildImage(ctx, stateDir, buildID)
+		built, err := s.buildImage(ctx, stateDir, buildID, recipe)
 		result = built
 		return err
 	})
@@ -84,7 +83,7 @@ func (s *Service) existingBuild(ctx context.Context, image, buildID string) (Bui
 	return BuildResult{Image: image, BuildID: buildID, Version: info.Version}, true, nil
 }
 
-func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (BuildResult, error) {
+func (s *Service) buildImage(ctx context.Context, stateDir, buildID string, recipe ResolvedRecipe) (BuildResult, error) {
 	attemptStart := time.Now()
 	contextDir := filepath.Join(stateDir, "build", "context")
 	// A killed earlier build may have left the server files here; they must not count against free space.
@@ -94,7 +93,7 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 		}
 	}
 	noCache := envOrDefault("ARK_BUILD_NO_CACHE", "") != ""
-	filesImage := LocalFilesImageRef(buildID)
+	filesImage := LocalFilesImageRef(buildID, recipe)
 	reuse := false
 	if !noCache {
 		exists, err := s.engine.ImageExists(ctx, filesImage)
@@ -109,7 +108,7 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 			return BuildResult{}, err
 		}
 	}
-	if err := arkcontainer.Extract(contextDir); err != nil {
+	if err := recipe.Extract(contextDir); err != nil {
 		return BuildResult{}, fmt.Errorf("Error: could not write the image build files to %s: %w", contextDir, err)
 	}
 	// BuildKit's copy of the server files and their context upload are never reused,
@@ -127,7 +126,7 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 	}()
 	if reuse {
 		s.logger.Info("reusing the server files image", "tag", filesImage)
-	} else if err := s.buildFilesImage(ctx, stateDir, contextDir, buildID, filesImage, noCache); err != nil {
+	} else if err := s.buildFilesImage(ctx, stateDir, contextDir, buildID, recipe, noCache); err != nil {
 		return BuildResult{}, err
 	}
 
@@ -159,7 +158,7 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 		return BuildResult{}, errors.Join(mismatch, s.engine.RemoveImage(ctx, filesImage))
 	}
 
-	image := LocalImageRef(buildID)
+	image := LocalImageRef(buildID, recipe)
 	s.logger.Info("building labeled image", "tag", image, "version", version)
 	if err := s.engine.BuildImage(ctx, ark.BuildRequest{
 		Dockerfile: filepath.Join(contextDir, LocalLabelsDockerfilePath),
@@ -169,7 +168,8 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 			"BASE_IMAGE":         baseTag,
 			"ARK_SERVER_VERSION": version,
 			"ARK_BUILD_ID":       buildID,
-			"ARK_RECIPE_ID":      arkcontainer.RecipeID(),
+			"ARK_RECIPE_ID":      recipe.ID(),
+			"ARK_RECIPE_VERSION": recipe.Version,
 		},
 		Context: contextDir,
 	}); err != nil {
@@ -180,9 +180,9 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string) (Bui
 }
 
 // buildFilesImage downloads the server with SteamCMD and builds it on the base image
-// as filesImage; the server files are in the build context only for this build.
-func (s *Service) buildFilesImage(ctx context.Context, stateDir, contextDir, buildID, filesImage string, noCache bool) error {
-	baseImage, err := s.ensureBaseImage(ctx, contextDir)
+// as LocalFilesImageRef; the server files are in the build context only for this build.
+func (s *Service) buildFilesImage(ctx context.Context, stateDir, contextDir, buildID string, recipe ResolvedRecipe, noCache bool) error {
+	baseImage, err := s.ensureBaseImage(ctx, contextDir, recipe)
 	if err != nil {
 		return err
 	}
@@ -199,6 +199,7 @@ func (s *Service) buildFilesImage(ctx context.Context, stateDir, contextDir, bui
 	if err := os.Rename(outDir, arkFiles); err != nil {
 		return fmt.Errorf("Error: could not move the server files into the build context: %w", err)
 	}
+	filesImage := LocalFilesImageRef(buildID, recipe)
 	s.logger.Info("building the server files image", "tag", filesImage)
 	if err := s.engine.BuildImage(ctx, ark.BuildRequest{
 		Dockerfile: filepath.Join(contextDir, LocalFilesDockerfilePath),
@@ -289,11 +290,11 @@ func (s *Service) seedDepotCache(ctx context.Context, depotCache string) error {
 	return nil
 }
 
-// ensureBaseImage makes the base image for this recipe (arkcontainer.BaseImageRef)
+// ensureBaseImage makes the base image for recipe (its BaseImageRef)
 // available: a local copy, else pulled from GHCR, else built here from
 // base.dockerfile under the same name, so an update never depends on GHCR.
-func (s *Service) ensureBaseImage(ctx context.Context, contextDir string) (string, error) {
-	ref := arkcontainer.BaseImageRef()
+func (s *Service) ensureBaseImage(ctx context.Context, contextDir string, recipe ResolvedRecipe) (string, error) {
+	ref := recipe.BaseImageRef()
 	exists, err := s.engine.ImageExists(ctx, ref)
 	if err != nil || exists {
 		return ref, err
@@ -428,7 +429,7 @@ func (s *Service) ensureServiceImage(ctx context.Context, composeFile, service, 
 		return "", err
 	}
 	steamBuildID, err := s.FetchSteamLatestBuildID(ctx, StateDir(composeFile), recipe)
-	if err != nil || image != LocalImageRef(steamBuildID) {
+	if err != nil || image != LocalImageRef(steamBuildID, recipe) {
 		return "", fmt.Errorf("Error: image %s for %s is missing; run: ark-cli update instance --instance %s --rollout", image, service, service)
 	}
 	return s.resolveAndBuild(ctx, StateDir(composeFile), resolve)

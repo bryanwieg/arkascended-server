@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-
-	arkcontainer "ark-container"
 )
 
 const (
@@ -72,13 +70,13 @@ func FirstNonEmpty(values ...string) string {
 	return ""
 }
 
-// LocalImageRef returns the tag ark-cli builds for an ARK build with this binary's recipe.
-func LocalImageRef(buildID string) string {
-	return DefaultLocalImageName + ":" + buildID + "-" + arkcontainer.RecipeID()
+// LocalImageRef returns the tag ark-cli builds for an ARK build with recipe.
+func LocalImageRef(buildID string, recipe ResolvedRecipe) string {
+	return DefaultLocalImageName + ":" + buildID + "-" + recipe.ID()
 }
 
 // LocalFilesImageRef returns the tag of the server files image ark-cli builds for an
-// ARK build with this binary's files recipe.
-func LocalFilesImageRef(buildID string) string {
-	return FilesImageRepo + ":" + buildID + "-" + arkcontainer.FilesRecipeID()
+// ARK build with recipe's files recipe.
+func LocalFilesImageRef(buildID string, recipe ResolvedRecipe) string {
+	return FilesImageRepo + ":" + buildID + "-" + recipe.FilesID()
 }

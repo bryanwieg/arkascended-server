@@ -68,13 +68,6 @@ func RecipeID() string {
 	return recipeHash(FS, ".")
 }
 
-// FilesRecipeID is RecipeID over only what decides the server files layers: the base
-// and files dockerfiles and the download recipe under files/. Runtime scripts are left
-// out, so changing them reuses the files image of an ARK build.
-func FilesRecipeID() string {
-	return filesRecipeID(FS)
-}
-
 func filesRecipeID(fsys fs.FS) string {
 	return recipeHash(fsys, "base.dockerfile", "dockerfile.files", "files")
 }

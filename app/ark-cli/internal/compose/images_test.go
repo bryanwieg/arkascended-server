@@ -12,6 +12,7 @@ import (
 
 	"github.com/compose-spec/compose-go/v2/types"
 
+	arkcontainer "ark-container"
 	"pkg/ark"
 	"pkg/ark/arktest"
 	"pkg/ark/update"
@@ -59,7 +60,11 @@ func TestRemoveOldImagesReportsRemovalsAndOnlyWarnsOnFailure(t *testing.T) {
 // prunes ARK's leftover build-context upload and the record built on it, child first;
 // a failed prune is only a warning.
 func TestRemoveOldImagesPrunesArkBuildContextLeftovers(t *testing.T) {
-	filesImage := update.LocalFilesImageRef("200")
+	recipe, err := arkcontainer.Load(os.DirFS("../../../../container"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	filesImage := update.LocalFilesImageRef("200", update.ResolvedRecipe{Recipe: recipe})
 	created := time.Now().Add(-time.Hour)
 	records := []ark.BuildCacheRecord{
 		{ID: "leftover", Description: "http url http://build-context-abc", Size: 12 << 30, CreatedAt: created.Add(-3 * time.Minute)},

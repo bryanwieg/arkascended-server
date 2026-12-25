@@ -357,7 +357,8 @@ def test_release_of_older_version_pushes_only_its_own_tags(tmp_path: Path) -> No
     env = {"TAG": "cli-v1.0.1", "VERSION": "1.0.1", "BINARY": "ark-cli-1.0.1-linux-amd64"}
     run_step(step["run"], tmp_path, {"docker": docker}, env)
 
-    refs = [ref.removeprefix("ghcr.io/bryanwieg/").split(":") for ref in pushes.read_text().split()]
+    refs = pushes.read_text().split()
+    recipe, cli = "ghcr.io/bryanwieg/ark-server-recipe", "ghcr.io/bryanwieg/ark-cli"
     # X.Y.Z comes last: release.yml looks up only that tag.
-    assert [tag for image, tag in refs if image == "ark-server-recipe"] == ["1.0", "1.0.1"]
-    assert [tag for image, tag in refs if image == "ark-cli"] == ["1.0", "1.0.1"]
+    assert [ref for ref in refs if "ark-server-recipe:" in ref] == [f"{recipe}:1.0", f"{recipe}:1.0.1"]
+    assert [ref for ref in refs if "ark-cli:" in ref] == [f"{cli}:1.0", f"{cli}:1.0.1"]

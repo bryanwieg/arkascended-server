@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,9 +15,18 @@ import (
 	"testing/fstest"
 )
 
+func loadRecipe(t *testing.T, fsys fs.FS) *Recipe {
+	t.Helper()
+	loaded, err := Load(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return loaded
+}
+
 func TestExtractWritesRecipe(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "context")
-	if err := Extract(dir); err != nil {
+	if err := loadRecipe(t, os.DirFS(".")).Extract(dir); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{
@@ -63,7 +73,7 @@ func TestExtractReplacesPreviousContents(t *testing.T) {
 	if err := os.WriteFile(stray, []byte("old"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := Extract(dir); err != nil {
+	if err := loadRecipe(t, os.DirFS(".")).Extract(dir); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(stray); !os.IsNotExist(err) {
@@ -78,7 +88,7 @@ func TestBaseImageRefHashesBaseDockerfile(t *testing.T) {
 	}
 	sum := sha256.Sum256(data)
 	want := BaseImageRepo + ":" + hex.EncodeToString(sum[:])[:12]
-	if got := BaseImageRef(); got != want {
+	if got := loadRecipe(t, os.DirFS(".")).BaseImageRef(); got != want {
 		t.Fatalf("BaseImageRef() = %q, want %q", got, want)
 	}
 }
@@ -100,39 +110,16 @@ func TestBaseDockerfileCopiesNothingFromContext(t *testing.T) {
 }
 
 func TestFilesRecipeIDHashesTheFilesRecipe(t *testing.T) {
-	filesID := func(fsys fs.FS) string {
-		loaded, err := Load(fsys)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return loaded.FilesID()
-	}
-	want := filesID(FS)
+	loaded := loadRecipe(t, os.DirFS("."))
+	want := loaded.FilesID()
 	if !regexp.MustCompile(`^[0-9a-f]{12}$`).MatchString(want) {
 		t.Fatalf("FilesID() = %q, want 12 lowercase hex characters", want)
 	}
-	recipe := fstest.MapFS{}
-	err := fs.WalkDir(FS, ".", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		data, err := FS.ReadFile(name)
-		recipe[name] = &fstest.MapFile{Data: data}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := filesID(recipe); got != want {
-		t.Fatalf("FilesID() of a copy of FS = %q, of FS = %q", got, want)
-	}
+	recipe := loaded.files
 	changed := func(name string) string {
-		edited := fstest.MapFS{}
-		for k, v := range recipe {
-			edited[k] = v
-		}
+		edited := maps.Clone(recipe)
 		edited[name] = &fstest.MapFile{Data: append(bytes.Clone(recipe[name].Data), "\n# changed"...)}
-		return filesID(edited)
+		return loadRecipe(t, edited).FilesID()
 	}
 	for _, name := range []string{"base.dockerfile", "dockerfile.files", "files/download.sh"} {
 		if changed(name) == want {

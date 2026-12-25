@@ -1,3 +1,4 @@
+// Package arkcontainer loads the ARK server image build recipe from a folder.
 package arkcontainer
 
 import (
@@ -11,6 +12,9 @@ import (
 	"strings"
 	"testing/fstest"
 )
+
+// BaseImageRepo is where CI publishes the base image (base.dockerfile).
+const BaseImageRepo = "ghcr.io/bryanwieg/ark-server-base"
 
 // Recipe is an image build recipe held in memory.
 type Recipe struct {
@@ -69,8 +73,8 @@ func (r *Recipe) loadDir(fsys fs.FS, dir string) error {
 	return nil
 }
 
-// leftOut keeps the IDs equal to the embedded recipe's: go:embed drops dot and
-// underscore names under files/. files/work is SteamCMD's ~12 GB download folder.
+// leftOut drops dot and underscore names under files/ because the IDs of already
+// built images were computed without them. files/work is SteamCMD's ~12 GB download folder.
 func leftOut(name string) bool {
 	base := path.Base(name)
 	hidden := strings.HasPrefix(base, ".") || strings.HasPrefix(base, "_")
@@ -84,9 +88,11 @@ func (r *Recipe) ID() string {
 
 // FilesID identifies only what decides the server files layers.
 func (r *Recipe) FilesID() string {
-	return filesRecipeID(r.files)
+	return recipeHash(r.files, "base.dockerfile", "dockerfile.files", "files")
 }
 
+// BaseImageRef returns BaseImageRepo tagged with the first 12 hex characters of
+// sha256(base.dockerfile), so each recipe maps to exactly one base image.
 func (r *Recipe) BaseImageRef() string {
 	sum := sha256.Sum256(r.files["base.dockerfile"].Data)
 	return BaseImageRepo + ":" + hex.EncodeToString(sum[:])[:12]
@@ -107,4 +113,28 @@ func (r *Recipe) Extract(dir string) error {
 		}
 	}
 	return nil
+}
+
+// recipeHash returns the first 12 hex characters of sha256 over the path and contents
+// of every file under roots, in order.
+func recipeHash(fsys fs.FS, roots ...string) string {
+	h := sha256.New()
+	for _, root := range roots {
+		err := fs.WalkDir(fsys, root, func(name string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() {
+				return err
+			}
+			data, err := fs.ReadFile(fsys, name)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(h, "%s\x00%d\x00", name, len(data))
+			h.Write(data)
+			return nil
+		})
+		if err != nil {
+			panic(err) // Load read every root into memory
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))[:12]
 }

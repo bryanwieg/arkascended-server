@@ -44,9 +44,9 @@ else
     build_cmd=(docker buildx build --load)
 fi
 
-# Recipe ID: the hash ark-cli embeds for this checkout's container/ files. Tagging and
+# Recipe ID: the hash ark-cli computes for this checkout's container/ files. Tagging and
 # labelling with it lets `update instance` reuse this image instead of rebuilding.
-recipe_id="$(cd "$repo_root" && go run ./container/cmd/recipe-id)"
+recipe_id="$(cd "$repo_root" && go run ./container/cmd/recipe-id container)"
 
 # Base image (container/base.dockerfile): everything but the ARK files, published to GHCR
 # and tagged by the file's hash, as ark-cli does. Use a local copy, else pull it, else
@@ -110,6 +110,7 @@ ark_build_id="$(
   --build-arg ARK_SERVER_VERSION="$ark_version" \
   --build-arg ARK_BUILD_ID="$ark_build_id" \
   --build-arg ARK_RECIPE_ID="$recipe_id" \
+  --build-arg ARK_RECIPE_VERSION=dev \
   "$context_path"
 
 echo "BASE_IMAGE=$base_ref"  # last line: CI publishes this tag

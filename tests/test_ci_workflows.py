@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import os
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -310,3 +313,51 @@ def test_smoke_gated_and_daily() -> None:
     assert minute.isdigit(), schedule
     assert hour.isdigit(), schedule
     assert rest == ["*", "*", "*"], schedule
+
+
+def run_step(run: str, repo: Path, stubs: dict[str, str], env: dict[str, str]) -> None:
+    """Run a workflow step's script in `repo`, with shell stubs in place of the commands that reach GitHub."""
+    bin_dir = repo / "stub-bin"
+    bin_dir.mkdir()
+    for name, script in stubs.items():
+        (bin_dir / name).write_text(f"#!/bin/bash\n{script}\n")
+        (bin_dir / name).chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", **env}
+    result = subprocess.run(["bash", "-e", "-c", run], cwd=repo, env=env, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+
+
+def test_next_release_run_finishes_releases_missing_images(tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
+    commit(tmp_path, {"a": "1\n"})
+    for tag in ("cli-v0.8.0", "cli-v0.9.0", "cli-v1.0.0", "cli-v1.1.0"):
+        git(tmp_path, "tag", tag)
+    # Every release has its binary except 0.8.0, which lies behind the complete 0.9.0.
+    gh = '[ "$3" = cli-v0.8.0 ] || echo "ark-cli-${3#cli-v}-linux-amd64"'
+    missing = "ghcr.io/bryanwieg/*:1.0.0|ghcr.io/bryanwieg/ark-server-recipe:1.1.0|*:0.*"
+    docker = f"case $3 in {missing}) exit 1 ;; esac"
+    (step,) = [s for s in workflow("release.yml")["jobs"]["finish"]["steps"] if s.get("id") == "finish"]
+    output = tmp_path / "output"
+    env = {"GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(tmp_path / "summary")}
+    run_step(step["run"], tmp_path, {"gh": gh, "docker": docker}, env)
+
+    assert json.loads(output.read_text().removeprefix("tags=")) == ["cli-v1.0.0", "cli-v1.1.0"]
+
+
+def test_release_of_older_version_pushes_only_its_own_tags(tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
+    script = CHANGED.parent / "release-version.py"
+    commit(tmp_path, {"container/min-cli.txt": "1.0.0\n", ".github/release-version.py": script.read_text()})
+    for tag in ("cli-v1.0.0", "cli-v1.0.1", "cli-v1.1.0"):
+        git(tmp_path, "tag", tag)
+    pushes = tmp_path / "pushes"
+    docker = f'[ "$1" != push ] || echo "$2" >> {shlex.quote(str(pushes))}'
+    steps = workflow("cli.yml")["jobs"]["release"]["steps"]
+    (step,) = [s for s in steps if "docker push" in s.get("run", "")]
+    env = {"TAG": "cli-v1.0.1", "VERSION": "1.0.1", "BINARY": "ark-cli-1.0.1-linux-amd64"}
+    run_step(step["run"], tmp_path, {"docker": docker}, env)
+
+    refs = [ref.removeprefix("ghcr.io/bryanwieg/").split(":") for ref in pushes.read_text().split()]
+    # X.Y.Z comes last: release.yml looks up only that tag.
+    assert [tag for image, tag in refs if image == "ark-server-recipe"] == ["1.0", "1.0.1"]
+    assert [tag for image, tag in refs if image == "ark-cli"] == ["1.0", "1.0.1"]

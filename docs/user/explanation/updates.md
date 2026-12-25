@@ -29,7 +29,8 @@ new image even when ARK hasn't updated.
   `ARK_BUILD_REQUIRED_FREE_GB` (default 70) GiB, minus the size of the SteamCMD cache already in `.ark-manage/build/work/cache`. A lock stops two builds from
   running at once.
 
-A build takes 15-25 minutes. Host, disk and network requirements:
+The first build takes 15-25 minutes; later ones download only changed files and
+are usually much shorter. An image that already exists is reused. Host, disk and network requirements:
 [README](../../../README.md#prerequisites).
 
 ## Updating

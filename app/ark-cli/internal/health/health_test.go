@@ -99,6 +99,61 @@ func TestRunCheckInstanceStarting(t *testing.T) {
 	})
 }
 
+// TestRunCheckInstanceAll: every instance is checked, the scheduler is not, and only
+// a running instance that is not ready makes the command fail.
+func TestRunCheckInstanceAll(t *testing.T) {
+	composeFile := writeComposeFile(t, t.TempDir(), "services:\n"+
+		"  asa1:\n    labels: {ark.port.asa: '27015'}\n    image: ark-server:latest\n"+
+		"  asa2:\n    labels: {ark.port.asa: '27016'}\n    image: ark-server:latest\n"+
+		"  asa3:\n    labels: {ark.port.asa: '27017'}\n    image: ark-server:latest\n"+
+		"  ark-scheduler:\n    image: ark-scheduler:latest\n")
+	withComposeEnv(t, composeFile)
+
+	for _, tc := range []struct {
+		name    string
+		ready   map[string]bool
+		results []string
+		wantErr string
+	}{
+		{"healthy and stopped", map[string]bool{"asa1": true, "asa2": true}, []string{"healthy", "healthy", "stopped"}, ""},
+		{"one starting", map[string]bool{"asa2": true}, []string{"starting", "healthy", "stopped"}, "Error: instance is not healthy: asa1 (starting)"},
+		{"two starting", nil, []string{"starting", "starting", "stopped"}, "Error: instance is not healthy: asa1 (starting), asa2 (starting)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var err error
+			out := captureStdout(t, func() {
+				withPatchedAppDeps(t, func(d *core.AppDeps) {
+					d.ComposeService.(*arktest.MockCompose).RunningServicesFn = func(context.Context, string) (map[string]struct{}, error) {
+						return map[string]struct{}{"asa1": {}, "asa2": {}, "ark-scheduler": {}}, nil
+					}
+					d.HealthChecker = &testutil.MockHealthChecker{
+						IsReadyFn: func(_ context.Context, _, instance string, _ *time.Time) (bool, error) {
+							return tc.ready[instance], nil
+						},
+					}
+				}, func() {
+					err = RunCheckInstance(core.CurrentAppDeps(), []string{"--instance", "all"})
+				})
+			})
+			var got []string
+			for _, line := range strings.Split(out, "\n") {
+				if v, ok := strings.CutPrefix(line, "name: "); ok {
+					got = append(got, v)
+				} else if v, ok := strings.CutPrefix(line, "result: "); ok {
+					got[len(got)-1] += " " + v
+				}
+			}
+			want := []string{"asa1 " + tc.results[0], "asa2 " + tc.results[1], "asa3 " + tc.results[2]}
+			if strings.Join(got, "|") != strings.Join(want, "|") {
+				t.Fatalf("got %q, want %q in:\n%s", got, want, out)
+			}
+			if msg := fmt.Sprint(err); (err == nil) != (tc.wantErr == "") || (err != nil && msg != tc.wantErr) {
+				t.Fatalf("got error %v, want %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
 func TestRunCheckInstanceMissingInstance(t *testing.T) {
 	dir := t.TempDir()
 	composeFile := writeComposeFile(t, dir, "services:\n  other:\n    labels: {ark.port.asa: '27015'}\n    image: ark-server:latest\n")

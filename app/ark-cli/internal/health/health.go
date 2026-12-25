@@ -3,7 +3,10 @@ package health
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+
+	"github.com/compose-spec/compose-go/v2/types"
 
 	"ark-cli/internal/compose"
 	"ark-cli/internal/core"
@@ -16,10 +19,10 @@ import (
 func RunCheckInstance(d *core.AppDeps, args []string) error {
 	fs := core.NewCommandFlagSet(
 		"check instance",
-		[]string{"check instance --instance <instance> [options]"},
+		[]string{"check instance --instance <instance|all> [options]"},
 		"Check instance health (running + startup ready).",
 	)
-	instanceFlag := fs.String("instance", "", "Instance name.")
+	instanceFlag := fs.String("instance", "", "Target instance name or 'all'.")
 	composeFileFlag := fs.String("compose-file", "", "Path to docker-compose.yaml (default: ./docker-compose.yaml or COMPOSE_FILE).")
 	if err := core.ParseNoPositionalArgs(fs, args); err != nil {
 		return err
@@ -27,14 +30,33 @@ func RunCheckInstance(d *core.AppDeps, args []string) error {
 	if *instanceFlag == "" {
 		return errors.New("Error: --instance is required.")
 	}
-	instance := *instanceFlag
 
-	composeFile, config, err := compose.ResolveRequiredServiceConfig(d, *composeFileFlag, instance, compose.ResolveRequiredComposeConfig)
+	composeFile, project, err := compose.ResolveRequiredComposeConfig(d, *composeFileFlag)
+	if err != nil {
+		return err
+	}
+	instances, err := compose.ResolveComposeServiceTargets(d, project, *instanceFlag, "Error: compose config has no instances to check.")
 	if err != nil {
 		return err
 	}
 
-	service := config.Project.Services[instance]
+	var unhealthy []string
+	for i, instance := range instances {
+		if i > 0 {
+			core.Infof("\n")
+		}
+		if result := checkInstance(d, composeFile, instance, project.Project.Services[instance]); result != "healthy" && result != "stopped" {
+			unhealthy = append(unhealthy, fmt.Sprintf("%s (%s)", instance, result))
+		}
+	}
+	if len(unhealthy) > 0 {
+		return fmt.Errorf("Error: instance is not healthy: %s", strings.Join(unhealthy, ", "))
+	}
+	return nil
+}
+
+// checkInstance prints one instance's health and returns its result.
+func checkInstance(d *core.AppDeps, composeFile, instance string, service types.ServiceConfig) string {
 	summary := d.RuntimeHelper.BuildInstanceSummary(composeFile, instance, service)
 
 	ready := false
@@ -58,11 +80,7 @@ func RunCheckInstance(d *core.AppDeps, args []string) error {
 	core.Infof("asa_port: %s\n", runtime.IntOrDash(summary.ASAPort))
 	core.Infof("result: %s\n", result)
 	printLastUpdate(composeFile, instance)
-
-	if result == "healthy" || result == "stopped" {
-		return nil
-	}
-	return fmt.Errorf("Error: instance is not healthy: %s (%s)", instance, result)
+	return result
 }
 
 // printLastUpdate shows the instance's last update attempt, so a rolled-back

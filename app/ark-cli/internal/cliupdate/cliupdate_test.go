@@ -1,0 +1,101 @@
+package cliupdate
+
+import (
+	"ark-cli/internal/core"
+	"crypto/sha256"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	pkgcliupdate "pkg/ark/cliupdate"
+)
+
+const (
+	oldBinary = "#!/bin/sh\necho old\n"
+	newBinary = "#!/bin/sh\necho \"new skip=$ARK_SKIP_UPDATE_CHECK args=$*\"\n"
+)
+
+type transportFunc func(*http.Request) (*http.Response, error)
+
+func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// releaseDeps serves releases 0.13.5, 0.14.0 and 1.0.0 to an ark-cli 0.13.0 installed in dir.
+// Every download holds download; checksummed is what the published checksum is computed from.
+func releaseDeps(dir, download, checksummed string, requested *[]string) *core.AppDeps {
+	var releases []string
+	for _, v := range []string{"0.13.5", "0.14.0", "1.0.0"} {
+		releases = append(releases, fmt.Sprintf(
+			`{"tag_name":"cli-v%[1]s","assets":[{"name":"ark-cli-%[1]s-linux-amd64"},{"name":"ark-cli-%[1]s-linux-amd64.sha256"}]}`, v))
+	}
+	service := pkgcliupdate.New("0.13.0")
+	service.CacheDir = filepath.Join(dir, "cache")
+	service.BinaryPath = filepath.Join(dir, "ark-cli")
+	service.Now = func() time.Time { return time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC) }
+	service.HTTPClient = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		*requested = append(*requested, r.URL.String())
+		name := filepath.Base(r.URL.Path)
+		body := download
+		if r.URL.Host == "api.github.com" {
+			body = "[" + strings.Join(releases, ",") + "]"
+		} else if asset, ok := strings.CutSuffix(name, ".sha256"); ok {
+			body = fmt.Sprintf("%x  %s\n", sha256.Sum256([]byte(checksummed)), asset)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+	return &core.AppDeps{CLIUpdate: service}
+}
+
+func installOldBinary(t *testing.T, dir string) string {
+	t.Helper()
+	binary := filepath.Join(dir, "ark-cli")
+	if err := os.WriteFile(binary, []byte(oldBinary), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return binary
+}
+
+func TestCheckAtStartInstallsAndRerunsTheCommand(t *testing.T) {
+	if dir := os.Getenv("ARK_TEST_INSTALL_DIR"); dir != "" {
+		CheckAtStart(releaseDeps(dir, newBinary, newBinary, new([]string)), []string{"list", "instances"})
+		t.Fatal("the command was not rerun on the new binary")
+	}
+	dir := t.TempDir()
+	installOldBinary(t, dir)
+	t.Setenv("ARK_SKIP_UPDATE_CHECK", "")
+	child := exec.Command(os.Args[0], "-test.run=^TestCheckAtStartInstallsAndRerunsTheCommand$")
+	child.Env = append(os.Environ(), "ARK_TEST_INSTALL_DIR="+dir)
+
+	stdout, err := child.Output()
+
+	if want := "new skip=1 args=" + child.Args[1] + "\n"; string(stdout) != want {
+		t.Fatalf("rerun printed %q (%v), want %q", stdout, err, want)
+	}
+}
+
+func TestCheckAtStartKeepsTheBinaryOnAChecksumMismatchAndWaitsBeforeRetrying(t *testing.T) {
+	dir := t.TempDir()
+	binary := installOldBinary(t, dir)
+	t.Setenv("ARK_SKIP_UPDATE_CHECK", "")
+	var requested []string
+	// The download cannot be executed, so installing it by mistake leaves this process running to report it.
+	deps := releaseDeps(dir, "tampered download", "released binary", &requested)
+
+	CheckAtStart(deps, []string{"list", "instances"})
+
+	installed, err := os.ReadFile(binary)
+	if err != nil || string(installed) != oldBinary {
+		t.Fatalf("binary = %q (%v), want it unchanged", installed, err)
+	}
+	requested = nil
+	CheckAtStart(deps, []string{"list", "instances"})
+	if !slices.Equal(requested, []string{}) {
+		t.Fatalf("the next command requested %v, want nothing", requested)
+	}
+}

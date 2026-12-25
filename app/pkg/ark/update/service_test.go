@@ -44,8 +44,10 @@ func TestInspectImageVersionInfo(t *testing.T) {
 	engine := &arktest.MockEngine{
 		ImageLabelsFn: func(_ context.Context, _ string) (map[string]string, error) {
 			return map[string]string{
-				LabelARKVersion: "81.2",
-				LabelARKBuildID: "16491427",
+				LabelARKVersion:       "81.2",
+				LabelARKBuildID:       "16491427",
+				LabelARKRecipe:        "0123456789ab",
+				LabelARKRecipeVersion: "1.2.3",
 			}, nil
 		},
 	}
@@ -54,8 +56,11 @@ func TestInspectImageVersionInfo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Version != "81.2" || info.BuildID != "16491427" {
-		t.Fatalf("got version=%q buildID=%q", info.Version, info.BuildID)
+	want := ImageVersionInfo{
+		Image: "ark-server:latest", Version: "81.2", BuildID: "16491427", Recipe: "0123456789ab", RecipeVersion: "1.2.3",
+	}
+	if info != want {
+		t.Fatalf("got %+v, want %+v", info, want)
 	}
 }
 
@@ -98,27 +103,42 @@ func TestCheckLocalUpdateDetectsNewBuildID(t *testing.T) {
 
 func TestCheckLocalUpdateDetectsRecipeChange(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		recipe string
-		want   bool
+		name      string
+		recipe    string
+		installed string
+		resolved  string
+		want      bool
+		message   string
 	}{
-		{name: "same recipe", recipe: testRecipe.ID(), want: false},
-		{name: "other recipe", recipe: "000000000000", want: true},
-		{name: "no recipe label", recipe: "", want: true},
+		{name: "same recipe", recipe: testRecipe.ID(), installed: "1.10.0", resolved: "dev", want: false, message: "local image is up to date"},
+		{name: "other recipe", recipe: "000000000000", installed: "1.2.2", resolved: "1.2.3", want: true, message: "image recipe changed from 1.2.2 to 1.2.3"},
+		{name: "no recipe label", recipe: "", installed: "", resolved: "1.2.3", want: true, message: "image recipe changed from unknown to 1.2.3"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			installed := tc.installed
 			s := testService(&arktest.MockEngine{
 				ImageLabelsFn: func(_ context.Context, _ string) (map[string]string, error) {
-					return map[string]string{LabelARKBuildID: "200", LabelARKRecipe: tc.recipe}, nil
+					return map[string]string{LabelARKBuildID: "200", LabelARKRecipe: tc.recipe, LabelARKRecipeVersion: installed}, nil
 				},
 			})
 			t.Setenv(SteamBuildIDEnv, "200")
-			result, err := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:200", testRecipe)
+			resolved := ResolvedRecipe{Recipe: testRecipe.Recipe, Version: tc.resolved}
+			result, err := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:200", resolved)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if result.UpdateAvailable != tc.want {
-				t.Fatalf("UpdateAvailable = %v, want %v (%s)", result.UpdateAvailable, tc.want, result.Message)
+			if result.UpdateAvailable != tc.want || result.Message != tc.message {
+				t.Fatalf("UpdateAvailable = %v (%s), want %v (%s)", result.UpdateAvailable, result.Message, tc.want, tc.message)
+			}
+
+			// Whatever its recipe ID, an image with a newer recipe is kept, even when Steam has a newer build.
+			installed = "1.10.0"
+			t.Setenv(SteamBuildIDEnv, "201")
+			kept, err := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:200", testRecipe)
+			row := PlanLocalUpdate("asa1", "ark-server:200", kept)
+			if err != nil || row.Action != ActionSkip ||
+				row.Message != "local image is current: its recipe 1.10.0 is newer than recipe 1.2.3; update ark-cli" {
+				t.Fatalf("row %+v, err %v; want a skip that names both recipe versions", row, err)
 			}
 		})
 	}

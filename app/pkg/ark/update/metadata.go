@@ -39,10 +39,11 @@ func (s *Service) InspectImageVersionInfo(ctx context.Context, image string) (Im
 		buildID = ExtractBuildIDFromDescription(labels[LabelOCIImageDesc])
 	}
 	info := ImageVersionInfo{
-		Image:   image,
-		Version: version,
-		BuildID: buildID,
-		Recipe:  strings.TrimSpace(labels[LabelARKRecipe]),
+		Image:         image,
+		Version:       version,
+		BuildID:       buildID,
+		Recipe:        strings.TrimSpace(labels[LabelARKRecipe]),
+		RecipeVersion: strings.TrimSpace(labels[LabelARKRecipeVersion]),
 	}
 	return info, nil
 }

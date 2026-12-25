@@ -7,6 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"pkg/ark/cliupdate"
 	"pkg/ark/host"
 	"pkg/ark/logcapture"
 	"pkg/ark/runtime"
@@ -153,6 +154,7 @@ func (c *CLI) Main(args []string) {
 func Main() {
 	deps := core.DefaultAppDeps()
 	deps.Version = version
+	deps.CLIUpdate = cliupdate.New(version)
 	compose.WireDefaults(deps)
 	cmd.WireDefaults(deps)
 	core.SetCurrentAppDeps(deps)

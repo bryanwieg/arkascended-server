@@ -139,9 +139,8 @@ func MergeNonZeroAppDepFields(dst, src *AppDeps) {
 		dst.BackupService = src.BackupService
 	}
 	dst.UpdateService = cmp.Or(src.UpdateService, dst.UpdateService)
-	if src.ScheduleService != nil {
-		dst.ScheduleService = src.ScheduleService
-	}
+	dst.CLIUpdate = cmp.Or(src.CLIUpdate, dst.CLIUpdate)
+	dst.ScheduleService = cmp.Or(src.ScheduleService, dst.ScheduleService)
 	MergeHostDeps(&dst.HostDeps, src.HostDeps)
 	MergeRuntimeDeps(&dst.Runtime, src.Runtime)
 	if src.RestartStartInstance != nil {

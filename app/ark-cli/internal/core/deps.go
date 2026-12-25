@@ -6,6 +6,7 @@ import (
 
 	"pkg/ark"
 	"pkg/ark/backup"
+	"pkg/ark/cliupdate"
 	"pkg/ark/health"
 	"pkg/ark/host"
 	"pkg/ark/lifecycle"
@@ -26,6 +27,7 @@ type AppDeps struct {
 	Lifecycle       *lifecycle.Service
 	BackupService   *backup.Service
 	UpdateService   *update.Service
+	CLIUpdate       *cliupdate.Service // nil skips the check at the start
 	ScheduleService *schedule.Service
 
 	// Host kernel config and port check seams

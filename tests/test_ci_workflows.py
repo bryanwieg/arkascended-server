@@ -288,20 +288,6 @@ def test_publish_base_on_main() -> None:
     assert job["if"] == "github.ref == 'refs/heads/main'"
     assert "needs" not in job
 
-    release = workflow("cli.yml")["jobs"]["release"]
-    assert release["permissions"]["packages"] == "write"
-    # Without the other tags image-tags would move X.Y and X back to an older release.
-    checkout = next(step for step in release["steps"] if step.get("uses", "").startswith("actions/checkout@"))
-    assert checkout["with"] == {"ref": "${{ inputs.tag }}", "fetch-depth": 0}
-    (push,) = [i for i, step in enumerate(release["steps"]) if "docker push" in step.get("run", "")]
-    (upload,) = [i for i, step in enumerate(release["steps"]) if "gh release upload" in step.get("run", "")]
-    assert push < upload
-    assert release["steps"][push]["if"] == "${{ !startsWith(inputs.tag, 'cli-v0.') }}"
-    callers = workflow("release.yml")["jobs"]
-    assert callers["finish"]["permissions"]["packages"] == "read"
-    for name in ("finish-cli", "cli"):
-        assert callers[name]["permissions"]["packages"] == "write", name
-
 
 def test_smoke_gated_and_daily() -> None:
     data = workflow("image.yml")
@@ -336,7 +322,11 @@ def test_next_release_run_finishes_releases_missing_images(tmp_path: Path) -> No
     gh = '[ "$3" = cli-v0.8.0 ] || echo "ark-cli-${3#cli-v}-linux-amd64"'
     missing = "ghcr.io/bryanwieg/*:1.0.0|ghcr.io/bryanwieg/ark-server-recipe:1.1.0|*:0.*"
     docker = f"case $3 in {missing}) exit 1 ;; esac"
-    (step,) = [s for s in workflow("release.yml")["jobs"]["finish"]["steps"] if s.get("id") == "finish"]
+    jobs = workflow("release.yml")["jobs"]
+    assert jobs["finish"]["permissions"]["packages"] == "read"
+    for name in ("finish-cli", "cli"):
+        assert jobs[name]["permissions"]["packages"] == "write", name
+    (step,) = [s for s in jobs["finish"]["steps"] if s.get("id") == "finish"]
     output = tmp_path / "output"
     env = {"GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(tmp_path / "summary")}
     run_step(step["run"], tmp_path, {"gh": gh, "docker": docker}, env)
@@ -352,10 +342,18 @@ def test_release_of_older_version_pushes_only_its_own_tags(tmp_path: Path) -> No
         git(tmp_path, "tag", tag)
     pushes = tmp_path / "pushes"
     docker = f'[ "$1" != push ] || echo "$2" >> {shlex.quote(str(pushes))}'
-    steps = workflow("cli.yml")["jobs"]["release"]["steps"]
-    (step,) = [s for s in steps if "docker push" in s.get("run", "")]
+    release = workflow("cli.yml")["jobs"]["release"]
+    assert release["permissions"]["packages"] == "write"
+    steps = release["steps"]
+    # Without the other tags image-tags would move X.Y and X back to an older release.
+    checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"] == {"ref": "${{ inputs.tag }}", "fetch-depth": 0}
+    ((push_index, push_step),) = [(i, step) for i, step in enumerate(steps) if "docker push" in step.get("run", "")]
+    (upload_index,) = [i for i, step in enumerate(steps) if "gh release upload" in step.get("run", "")]
+    assert push_index < upload_index
+    assert push_step["if"] == "${{ !startsWith(inputs.tag, 'cli-v0.') }}"
     env = {"TAG": "cli-v1.0.1", "VERSION": "1.0.1", "BINARY": "ark-cli-1.0.1-linux-amd64"}
-    run_step(step["run"], tmp_path, {"docker": docker}, env)
+    run_step(push_step["run"], tmp_path, {"docker": docker}, env)
 
     refs = pushes.read_text().split()
     recipe, cli = "ghcr.io/bryanwieg/ark-server-recipe", "ghcr.io/bryanwieg/ark-cli"

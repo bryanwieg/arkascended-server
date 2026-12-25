@@ -28,9 +28,11 @@ import (
 	arkcontainer "ark-container"
 )
 
-// testRecipe is the repo's container/ folder, loaded once for this package's tests.
+const recipeDir = "../../../../container"
+
+// testRecipe is recipeDir, loaded once for this package's tests.
 var testRecipe = func() *arkcontainer.Recipe {
-	recipe, err := arkcontainer.Load(os.DirFS("../../../../container"))
+	recipe, err := arkcontainer.Load(os.DirFS(recipeDir))
 	if err != nil {
 		panic(err)
 	}
@@ -53,6 +55,7 @@ func runLocalUpdate(t *testing.T, args []string, startFails bool, extra ...func(
 	writeUpdateComposeFixture(t, composePath, "name: test\nservices:\n  asa1:\n    labels: {ark.port.asa: '27015'}\n    image: ark-server:100\n")
 	var calls []string
 	var runErr error
+	testutil.SetEnv(t, update.RecipeEnv, recipeDir)
 	testutil.SetEnv(t, update.SteamBuildIDEnv, "200")
 	withPatchedAppDeps(t, func(d *core.AppDeps) {
 		d.Engine = &arktest.MockEngine{

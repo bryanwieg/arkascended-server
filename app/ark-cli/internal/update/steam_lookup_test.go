@@ -20,6 +20,7 @@ import (
 // cells of the instance's table row.
 func checkRow(t *testing.T, exitCode int, output string) []string {
 	t.Helper()
+	testutil.SetEnv(t, update.RecipeEnv, recipeDir)
 	composePath := filepath.Join(t.TempDir(), "docker-compose.yaml")
 	writeUpdateComposeFixture(t, composePath,
 		"name: test\nservices:\n  asa1:\n    labels: {ark.port.asa: '27015'}\n    image: ark-server:latest\n")

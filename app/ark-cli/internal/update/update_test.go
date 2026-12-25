@@ -46,6 +46,7 @@ func withLocalSteamCheck(
 	run func(),
 ) {
 	t.Helper()
+	testutil.SetEnv(t, update.RecipeEnv, recipeDir)
 	testutil.SetEnv(t, update.SteamBuildIDEnv, latestBuildID)
 	withPatchedAppDeps(t, func(d *core.AppDeps) {
 		d.Engine = &arktest.MockEngine{
@@ -225,6 +226,7 @@ func TestRunUpdateRebuildsLocalImageOncePerUniqueImage(t *testing.T) {
 	writeUpdateComposeFixture(t, composePath, seed)
 
 	rebuildCalls := 0
+	testutil.SetEnv(t, update.RecipeEnv, recipeDir)
 	testutil.SetEnv(t, update.SteamBuildIDEnv, "200")
 	withPatchedAppDeps(t, func(d *core.AppDeps) {
 		d.DiskUsageForPath = func(string) (int64, int64, error) { return 100 << 30, 100 << 30, nil }

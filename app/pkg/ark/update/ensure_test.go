@@ -13,6 +13,7 @@ import (
 )
 
 func TestEnsureLocalImages(t *testing.T) {
+	t.Setenv(RecipeEnv, "../../../../container")
 	for _, tc := range []struct {
 		name      string
 		image     string

@@ -167,6 +167,7 @@ func TestRunStopUsesComposeStop(t *testing.T) {
 func TestRunStartBuildsWhenMissing(t *testing.T) {
 	// An absolute path keeps the build's .ark-manage state out of the package folder.
 	setEnv(t, "COMPOSE_FILE", t.TempDir()+"/"+composeTestFile)
+	setEnv(t, "ARK_RECIPE", "../../container")
 	setEnv(t, "ARK_STEAM_BUILD_ID", "16491427")
 
 	built := false

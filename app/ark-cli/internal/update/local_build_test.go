@@ -28,6 +28,7 @@ func TestEnsureLocalImagesBuildsWhenMissing(t *testing.T) {
 	project := fakeProject(types.Services{"asa1": {Name: "asa1", Image: "ark-server:latest"}})
 	services := []string{"asa1"}
 	built := false
+	testutil.SetEnv(t, update.RecipeEnv, recipeDir)
 	testutil.SetEnv(t, update.SteamBuildIDEnv, "16491427")
 	withPatchedAppDeps(t, func(d *core.AppDeps) {
 		d.DiskUsageForPath = func(string) (int64, int64, error) { return 100 << 30, 100 << 30, nil }

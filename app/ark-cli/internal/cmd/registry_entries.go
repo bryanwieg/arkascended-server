@@ -81,7 +81,7 @@ var CommandRegistry = []CommandRegistryEntry{
 	{Verb: "listen", Object: "port", Route: "listen_port", Handler: listenport.RunListenPort, TopLevelHelp: []string{
 		"listen port --port <num>                    Open listeners on a port and wait (no probe; for firewall testing)",
 	}},
-	{Verb: "check", Object: "instance", Route: "check_instance", Handler: health.RunCheckInstance, TopLevelHelp: []string{"check instance --instance <inst>            Check instance health (running + ready)"}},
+	{Verb: "check", Object: "instance", Route: "check_instance", Handler: health.RunCheckInstance, TopLevelHelp: []string{"check instance --instance <inst|all>        Check instance health (running + ready)"}},
 	{Verb: "check", Object: "scheduler", Route: "check_scheduler", Handler: scheduler.RunCheckScheduler, TopLevelHelp: []string{"check scheduler                             Show scheduler health (exit 1 when unhealthy)"}},
 	{Verb: "check", Object: "schedule", Route: "check_schedule", Handler: schedule.RunCheckSchedule, TopLevelHelp: []string{"check schedule --name <name>                Check schedule running status and last result"}},
 	{Verb: "list", Object: "ini-history", Route: "list_ini_history", Handler: ini.RunListIniHistory, TopLevelHelp: []string{"list ini-history --instance <inst>          List who changed the INI files and when"}},

@@ -96,7 +96,7 @@ func TestSubcommandHelpShowsCanonicalSyntax(t *testing.T) {
 			name:  "check instance",
 			run:   func(args []string) error { return health.RunCheckInstance(core.CurrentAppDeps(), args) },
 			args:  []string{"-h"},
-			wants: []string{"check instance --instance <instance>"},
+			wants: []string{"check instance --instance <instance|all>"},
 		},
 		{
 			name:  "wait instance",

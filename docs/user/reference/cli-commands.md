@@ -322,12 +322,13 @@ ark-cli list logins --instance all --player ExamplePlayer42 --json
 ### check instance
 
 Health check: container running and startup-ready marker seen. Exits non-zero
-when not healthy. After `result:`, prints
+when an instance is running but not ready. After `result:`, prints
 `last_update: <result> at <time> (<from> -> <to>)` (and
 `last_update_message:` when present) for the latest update attempt; this does
-not affect the exit code.
+not affect the exit code. `--instance all` checks every instance and fails when
+any of them is running but not ready.
 
-Flags: `--instance` (required), `--compose-file`.
+Flags: `--instance <name|all>` (required), `--compose-file`.
 
 ### wait instance
 

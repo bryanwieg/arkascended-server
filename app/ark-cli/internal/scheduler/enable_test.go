@@ -78,6 +78,17 @@ func (f *enableFixture) run(t *testing.T, handler func(*core.AppDeps, []string) 
 				f.images[req.Tag] = true
 				return nil
 			},
+			ImageTagsFn: func(context.Context, string) (map[string]string, error) {
+				tags := map[string]string{}
+				for ref := range f.images {
+					tags[ref] = "sha256:1"
+				}
+				return tags, nil
+			},
+			RemoveImageFn: func(_ context.Context, ref string) error {
+				delete(f.images, ref)
+				return nil
+			},
 		}
 		d.ComposeService = &arktest.MockCompose{
 			LoadProjectFn: func(_ context.Context, file string) (*ark.ComposeProject, error) {
@@ -280,6 +291,13 @@ func TestEnableSchedulerFailsBeforeAnyChange(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(f.dir, ".ark-manage", "build")); !os.IsNotExist(err) {
 		t.Fatalf("build dir created: %v", err)
+	}
+	f.images = map[string]bool{"ark-scheduler:latest": true, "ark-scheduler:v1": true}
+	if err := f.run(t, RunEnableScheduler, "--image", "ark-scheduler"); err != nil {
+		t.Fatalf("untagged image: %v", err)
+	}
+	if image := f.loaded(t).Project.Services[ark.SchedulerService].Image; image != "ark-scheduler" || len(f.images) != 1 || !f.images["ark-scheduler:latest"] {
+		t.Fatalf("image = %q, images left = %v, want ark-scheduler with only its latest tag kept", image, f.images)
 	}
 }
 

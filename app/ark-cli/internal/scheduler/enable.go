@@ -236,7 +236,11 @@ func startScheduler(d *core.AppDeps, composeFile, composeDir, ref string, health
 		hostname, _ := os.Hostname()
 		core.Infof("Health endpoint: http://%s:%d/health\n", hostname, healthPort)
 	}
-	if _, err := schedule.RemoveOldImages(d.Context(), d.Engine, ref); err != nil {
+	keep := ref
+	if ref == schedule.ImageRepo {
+		keep += ":latest" // RemoveOldImages compares full repo:tag refs
+	}
+	if _, err := schedule.RemoveOldImages(d.Context(), d.Engine, keep); err != nil {
 		core.Warnf("Warning: could not remove old scheduler images: %v\n", err)
 	}
 	if err := RemoveManagedCrontab(d); err != nil {

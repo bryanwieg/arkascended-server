@@ -1,11 +1,11 @@
 package cliupdate
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -146,23 +146,11 @@ func newStatus(current ark.Version, released []ark.Version) Status {
 func (s *Service) requestVersions(ctx context.Context) ([]ark.Version, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, releasesURL, nil)
-	if err != nil {
+	var body bytes.Buffer
+	if err := s.fetch(ctx, releasesURL, maxReleasesBytes, &body); err != nil {
 		return nil, err
 	}
-	resp, err := s.HTTPClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub returned HTTP %d", resp.StatusCode)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxReleasesBytes))
-	if err != nil {
-		return nil, err
-	}
-	return completeVersions(body)
+	return completeVersions(body.Bytes())
 }
 
 func completeVersions(releasesJSON []byte) ([]ark.Version, error) {

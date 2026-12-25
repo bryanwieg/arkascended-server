@@ -18,7 +18,7 @@ import (
 
 // ServiceSettings are the host settings the ark-scheduler compose service is rendered from.
 type ServiceSettings struct {
-	Image       string // ark-scheduler:<hash>
+	Image       string // the published ark-cli image, or the --image ref
 	ComposeDir  string // absolute
 	Runtime     string // "docker" | "podman"
 	Socket      string // host socket path (no unix:// prefix)

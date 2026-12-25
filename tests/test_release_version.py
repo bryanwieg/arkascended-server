@@ -44,24 +44,22 @@ def _assert_release_descriptions(tmp_path: Path) -> None:
         result = check(tmp_path, title, body)
         assert result.returncode == 0, (title, result.stderr)
     bad = {
-        ("feat: x", "Release: 0.11.1", "Release: 0.12.0"),
-        ("feat: x", "", "Release: 0.12.0"),
-        ("ci: x", "Release: 0.11.1", "no Release: line"),
-        ("Add a thing", "", "Conventional Commit"),
-        ("fix: x", "Release: 0.11.1\nRelease: 0.11.1", "at most one"),
-        ("fix: x", "Release: v0.11.1", "malformed"),
-        ("feat: x", "Release: 1.0.0", "Release: 0.12.0"),
-        ("feat!: x", "Release: 2.0.0", "Release: 0.12.0"),
-        ("feat!: x", "", "Release: 0.12.0"),
-        ("feat(web)!: x", "Release: 1.0.0", "no Release: line"),
+        ("feat: x", "Release: 0.11.1", "cli-v0.11.0", "Release: 0.12.0"),
+        ("feat: x", "", "cli-v0.11.0", "Release: 0.12.0"),
+        ("ci: x", "Release: 0.11.1", "cli-v0.11.0", "no Release: line"),
+        ("Add a thing", "", "cli-v0.11.0", "Conventional Commit"),
+        ("fix: x", "Release: 0.11.1\nRelease: 0.11.1", "cli-v0.11.0", "at most one"),
+        ("fix: x", "Release: v0.11.1", "cli-v0.11.0", "malformed"),
+        ("feat: x", "Release: 1.0.0", "cli-v0.11.0", "Release: 0.12.0"),
+        ("feat!: x", "Release: 2.0.0", "cli-v0.11.0", "Release: 0.12.0"),
+        ("feat!: x", "", "cli-v0.11.0", "Release: 0.12.0"),
+        ("feat(web)!: x", "Release: 1.0.0", "cli-v0.11.0", "no Release: line"),
+        ("feat!: x", "Release: 1.0.0", "cli-v1.4.2", "Release: 2.0.0"),
     }
-    for title, body, reason in bad:
-        result = check(tmp_path, title, body)
-        assert result.returncode == 1, (title, body)
-        assert reason in result.stderr, (title, body, result.stderr)
-    result = check(tmp_path, "feat!: x", "Release: 1.0.0", "cli-v1.4.2")
-    assert result.returncode == 1
-    assert "Release: 2.0.0" in result.stderr
+    for title, body, tag, reason in bad:
+        result = check(tmp_path, title, body, tag)
+        assert result.returncode == 1, (title, body, tag)
+        assert reason in result.stderr, (title, body, tag, result.stderr)
 
     (tmp_path / "body.md").write_text("Release: 1.2\n")
     assert run("parse", "--body-file", str(tmp_path / "body.md")).returncode == 1
@@ -97,7 +95,7 @@ def _assert_git_tag_commands(repo: Path, run_cmd: Callable[..., subprocess.Compl
     assert "'v1.0.0' is not cli-vX.Y.Z" in result.stderr
 
 
-def test_release_version_rules(tmp_path: Path, run_cmd: Callable[..., subprocess.CompletedProcess[str]]) -> None:
+def _assert_next_versions() -> None:
     assert next_version("feat: x") == "0.12.0"
     assert next_version("feat(cli): x") == "0.12.0"
     for kind in ("fix", "perf", "revert", "deps", "build"):
@@ -108,6 +106,9 @@ def test_release_version_rules(tmp_path: Path, run_cmd: Callable[..., subprocess
     for title in ("ci: x", "chore(deps): x", "docs: x", "feat(web): x", "Add a thing"):
         assert next_version(title) == "", title
 
+
+def test_release_version_rules(tmp_path: Path, run_cmd: Callable[..., subprocess.CompletedProcess[str]]) -> None:
+    _assert_next_versions()
     _assert_release_descriptions(tmp_path)
     repo = tmp_path / "repo"
     repo.mkdir()

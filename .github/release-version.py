@@ -93,12 +93,12 @@ def latest() -> str:
 def image_tags(tag: str) -> str:
     version = parse_tag(tag)
     newer = [other for other in map(parse_tag, release_tags()) if other > version]
+    prefixes_claimed_by_newer_releases = {other[:2] for other in newer} | {other[:1] for other in newer}
     parts = [str(part) for part in version]
     names = [".".join(parts)]
-    # X.Y and X move only forward, so a newer release in that minor or major keeps them.
-    for length in (2, 1):
-        if all(other[:length] != version[:length] for other in newer):
-            names.append(".".join(parts[:length]))
+    names.extend(
+        ".".join(parts[:length]) for length in (2, 1) if version[:length] not in prefixes_claimed_by_newer_releases
+    )
     return "\n".join(names)
 
 

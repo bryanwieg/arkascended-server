@@ -16,7 +16,7 @@ func main() {
 	}
 	recipe, err := arkcontainer.Load(os.DirFS(os.Args[1]))
 	if err != nil {
-		log.Fatalf("%s: %v", os.Args[1], err)
+		log.Fatalf("%s: %v", os.Args[1], err) //nolint:gosec // G706: the path is the caller's own argument
 	}
 	_, _ = os.Stdout.WriteString(recipe.ID() + "\n") // a build tool, not CLI output
 }

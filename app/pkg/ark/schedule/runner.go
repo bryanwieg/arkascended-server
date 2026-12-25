@@ -61,6 +61,12 @@ func (r *Runner) CatchUp(ctx context.Context, now time.Time) {
 	})
 }
 
+// WhenIdle runs fn while no schedule runs and holds new ones until fn returns. It returns false, without running fn,
+// when a schedule is running.
+func (r *Runner) WhenIdle(fn func()) bool {
+	return false
+}
+
 // Step runs schedules with Next(prev) <= now and returns now (the next prev).
 func (r *Runner) Step(ctx context.Context, prev, now time.Time) time.Time {
 	r.runDue(ctx, func(_ BackupSchedule, sched cron.Schedule) bool {

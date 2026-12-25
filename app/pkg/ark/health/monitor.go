@@ -52,6 +52,16 @@ type Report struct {
 	Restarts         []RestartRecord           `json:"restarts"`         // last hour; always present, [] when empty (Gatus len())
 	LogCapture       string                    `json:"log_capture"`      // "ok" | "fail"
 	LogCaptureDetail string                    `json:"log_capture_detail,omitempty"`
+	SelfUpdate       *SelfUpdate               `json:"self_update,omitempty"` // never affects Healthy
+}
+
+// SelfUpdate is the scheduler's last self-update check.
+type SelfUpdate struct {
+	Time    time.Time `json:"time"`
+	Result  string    `json:"result"` // "current" | "updating" | "waiting" | "fail"
+	Image   string    `json:"image"`
+	Version string    `json:"version,omitempty"` // of the pulled image; empty when unknown
+	Detail  string    `json:"detail,omitempty"`
 }
 
 // InstanceReport is one instance's entry in a Report.
@@ -82,6 +92,7 @@ type Monitor struct {
 	Now         func() time.Time
 	Logf        func(format string, args ...any)
 	LogCapture  func(now time.Time) (ok bool, detail string) // nil reports ok
+	SelfUpdate  func() *SelfUpdate                           // nil, or a nil result, leaves the report without it
 
 	mu        sync.Mutex
 	latest    Report

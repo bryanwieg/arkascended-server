@@ -6,6 +6,7 @@ import json
 import os
 import shlex
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -301,19 +302,18 @@ def test_smoke_gated_and_daily() -> None:
     assert rest == ["*", "*", "*"], schedule
 
 
-def run_step(run: str, repo: Path, stubs: dict[str, str], env: dict[str, str]) -> None:
-    """Run a workflow step's script in `repo`, with shell stubs in place of the commands that reach GitHub."""
+def _stubbed_command_env(repo: Path, stubs: dict[str, str], env: dict[str, str]) -> dict[str, str]:
     bin_dir = repo / "stub-bin"
     bin_dir.mkdir()
     for name, script in stubs.items():
         (bin_dir / name).write_text(f"#!/bin/bash\n{script}\n")
         (bin_dir / name).chmod(0o755)
-    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", **env}
-    result = subprocess.run(["bash", "-e", "-c", run], cwd=repo, env=env, capture_output=True, text=True, check=False)
-    assert result.returncode == 0, result.stderr
+    return {**os.environ, **env, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
 
 
-def test_next_release_run_finishes_releases_missing_images(tmp_path: Path) -> None:
+def test_next_release_run_finishes_releases_missing_images(
+    tmp_path: Path, run_cmd: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
     git(tmp_path, "init", "-q")
     commit(tmp_path, {"a": "1\n"})
     for tag in ("cli-v0.8.0", "cli-v0.9.0", "cli-v1.0.0", "cli-v1.1.0"):
@@ -329,12 +329,15 @@ def test_next_release_run_finishes_releases_missing_images(tmp_path: Path) -> No
     (step,) = [s for s in jobs["finish"]["steps"] if s.get("id") == "finish"]
     output = tmp_path / "output"
     env = {"GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(tmp_path / "summary")}
-    run_step(step["run"], tmp_path, {"gh": gh, "docker": docker}, env)
+    stub_env = _stubbed_command_env(tmp_path, {"gh": gh, "docker": docker}, env)
+    run_cmd(["bash", "-e", "-c", step["run"]], cwd=tmp_path, env=stub_env, capture_output=True)
 
     assert json.loads(output.read_text().removeprefix("tags=")) == ["cli-v1.0.0", "cli-v1.1.0"]
 
 
-def test_release_of_older_version_pushes_only_its_own_tags(tmp_path: Path) -> None:
+def test_release_of_older_version_pushes_only_its_own_tags(
+    tmp_path: Path, run_cmd: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
     git(tmp_path, "init", "-q")
     script = CHANGED.parent / "release-version.py"
     commit(tmp_path, {"container/min-cli.txt": "1.0.0\n", ".github/release-version.py": script.read_text()})
@@ -353,7 +356,8 @@ def test_release_of_older_version_pushes_only_its_own_tags(tmp_path: Path) -> No
     assert push_index < upload_index
     assert push_step["if"] == "${{ !startsWith(inputs.tag, 'cli-v0.') }}"
     env = {"TAG": "cli-v1.0.1", "VERSION": "1.0.1", "BINARY": "ark-cli-1.0.1-linux-amd64"}
-    run_step(push_step["run"], tmp_path, {"docker": docker}, env)
+    stub_env = _stubbed_command_env(tmp_path, {"docker": docker}, env)
+    run_cmd(["bash", "-e", "-c", push_step["run"]], cwd=tmp_path, env=stub_env, capture_output=True)
 
     refs = pushes.read_text().split()
     recipe, cli = "ghcr.io/bryanwieg/ark-server-recipe", "ghcr.io/bryanwieg/ark-cli"

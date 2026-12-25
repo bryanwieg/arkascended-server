@@ -22,7 +22,8 @@ func ImageRef(cliVersion ark.Version) string {
 	return ImageRepo + ":" + strconv.Itoa(cliVersion.Major)
 }
 
-// RemoveOldImages removes local ark-scheduler tags other than keep; returns removed refs (errors are joined).
+// RemoveOldImages removes the local ark-scheduler images older ark-cli versions built, except keep; returns the
+// removed refs (errors are joined).
 func RemoveOldImages(ctx context.Context, engine ark.ContainerEngine, keep string) ([]string, error) {
 	tags, err := engine.ImageTags(ctx, LegacyImageRepo)
 	if err != nil {

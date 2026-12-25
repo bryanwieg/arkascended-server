@@ -3,8 +3,6 @@ package update
 import (
 	"context"
 	"fmt"
-
-	arkcontainer "ark-container"
 )
 
 // CheckLocalUpdate checks a local image for available updates against the latest Steam build.
@@ -38,7 +36,7 @@ func (s *Service) CheckLocalUpdate(ctx context.Context, stateDir, image string, 
 	case result.CurrentBuildID != latestBuildID:
 		result.UpdateAvailable = true
 		result.Message = "update available"
-	case info.Recipe != arkcontainer.RecipeID():
+	case info.Recipe != recipe.ID():
 		result.UpdateAvailable = true
 		result.Message = "image recipe changed (new ark-cli)"
 	default:

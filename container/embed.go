@@ -61,13 +61,6 @@ func BaseImageRef() string {
 	return BaseImageRepo + ":" + hex.EncodeToString(sum[:])[:12]
 }
 
-// RecipeID returns the first 12 hex characters of a hash over every embedded recipe
-// file (path and contents). Images are tagged with it, so an ark-cli whose scripts or
-// Dockerfiles changed builds a new image instead of reusing one for the same ARK build.
-func RecipeID() string {
-	return recipeHash(FS, ".")
-}
-
 func filesRecipeID(fsys fs.FS) string {
 	return recipeHash(fsys, "base.dockerfile", "dockerfile.files", "files")
 }

@@ -102,7 +102,7 @@ func TestCheckLocalUpdateDetectsRecipeChange(t *testing.T) {
 		recipe string
 		want   bool
 	}{
-		{name: "same recipe", recipe: arkcontainer.RecipeID(), want: false},
+		{name: "same recipe", recipe: testRecipe.ID(), want: false},
 		{name: "other recipe", recipe: "000000000000", want: true},
 		{name: "no recipe label", recipe: "", want: true},
 	} {

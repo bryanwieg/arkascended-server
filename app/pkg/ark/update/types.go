@@ -36,5 +36,5 @@ type ImageVersionInfo struct {
 	Image   string
 	Version string
 	BuildID string
-	Recipe  string // arkcontainer.RecipeID of the ark-cli that built it; empty before recipe labels
+	Recipe  string // ID of the recipe that built it; empty before recipe labels
 }

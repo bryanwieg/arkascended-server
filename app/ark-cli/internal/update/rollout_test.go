@@ -28,14 +28,17 @@ import (
 	arkcontainer "ark-container"
 )
 
-// newImage is the image `update instance` builds for Steam build 200.
-var newImage = func() string {
+// testRecipe is the repo's container/ folder, loaded once for this package's tests.
+var testRecipe = func() *arkcontainer.Recipe {
 	recipe, err := arkcontainer.Load(os.DirFS("../../../../container"))
 	if err != nil {
 		panic(err)
 	}
-	return update.LocalImageRef("200", update.ResolvedRecipe{Recipe: recipe})
+	return recipe
 }()
+
+// newImage is the image `update instance` builds for Steam build 200.
+var newImage = update.LocalImageRef("200", update.ResolvedRecipe{Recipe: testRecipe})
 
 // stopReasonExit is the exit code of ark-stop-reason.py in runLocalUpdate (127: an image without it).
 var stopReasonExit = 0
@@ -58,7 +61,7 @@ func runLocalUpdate(t *testing.T, args []string, startFails bool, extra ...func(
 				buildID, _, _ := strings.Cut(strings.TrimPrefix(image, "ark-server:"), "-")
 				versions := map[string]string{"100": "98.6", "200": "98.9"}
 				return map[string]string{
-					"io.ark.server.build_id": buildID, "io.ark.server.version": versions[buildID], "io.ark.recipe": arkcontainer.RecipeID(),
+					"io.ark.server.build_id": buildID, "io.ark.server.version": versions[buildID], "io.ark.recipe": testRecipe.ID(),
 				}, nil
 			},
 		}

@@ -10,7 +10,6 @@ import (
 	"ark-cli/internal/core"
 	"ark-cli/internal/testutil"
 
-	arkcontainer "ark-container"
 	"pkg/ark"
 	"pkg/ark/arktest"
 	"pkg/ark/update"
@@ -26,7 +25,7 @@ func checkRow(t *testing.T, exitCode int, output string) []string {
 		"name: test\nservices:\n  asa1:\n    labels: {ark.port.asa: '27015'}\n    image: ark-server:latest\n")
 	engine := &arktest.MockEngine{
 		ImageLabelsFn: func(context.Context, string) (map[string]string, error) {
-			return map[string]string{update.LabelARKBuildID: "100", update.LabelARKRecipe: arkcontainer.RecipeID()}, nil
+			return map[string]string{update.LabelARKBuildID: "100", update.LabelARKRecipe: testRecipe.ID()}, nil
 		},
 		RunContainerFn: func(_ context.Context, req ark.RunContainerRequest) (int, error) {
 			_, err := io.WriteString(req.Output, output)

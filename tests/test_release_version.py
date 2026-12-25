@@ -23,10 +23,10 @@ def next_version(title: str, tag: str = "cli-v0.11.0") -> str:
     return result.stdout.strip()
 
 
-def check(tmp_path: Path, title: str, body: str) -> subprocess.CompletedProcess[str]:
+def check(tmp_path: Path, title: str, body: str, tag: str = "cli-v0.11.0") -> subprocess.CompletedProcess[str]:
     body_file = tmp_path / "body.md"
     body_file.write_text(body)
-    return run("check", "--title", title, "--body-file", str(body_file), "--latest-tag", "cli-v0.11.0")
+    return run("check", "--title", title, "--body-file", str(body_file), "--latest-tag", tag)
 
 
 def test_release_version_rules(tmp_path: Path) -> None:
@@ -45,6 +45,8 @@ def test_release_version_rules(tmp_path: Path) -> None:
         ("fix: x", "Release: 0.11.1"),
         ("ci: x", "No release here."),
         ("feat(web): x", ""),
+        ("feat!: x", "Release: 1.0.0"),
+        ("fix(cli)!: x", "Release: 0.12.0"),
     }
     for title, body in good:
         result = check(tmp_path, title, body)
@@ -56,11 +58,18 @@ def test_release_version_rules(tmp_path: Path) -> None:
         ("Add a thing", "", "Conventional Commit"),
         ("fix: x", "Release: 0.11.1\nRelease: 0.11.1", "at most one"),
         ("fix: x", "Release: v0.11.1", "malformed"),
+        ("feat: x", "Release: 1.0.0", "Release: 0.12.0"),
+        ("feat!: x", "Release: 2.0.0", "Release: 0.12.0"),
+        ("feat!: x", "", "Release: 0.12.0"),
+        ("feat(web)!: x", "Release: 1.0.0", "no Release: line"),
     }
     for title, body, reason in bad:
         result = check(tmp_path, title, body)
         assert result.returncode == 1, (title, body)
         assert reason in result.stderr, (title, body, result.stderr)
+    result = check(tmp_path, "feat!: x", "Release: 1.0.0", "cli-v1.4.2")
+    assert result.returncode == 1
+    assert "Release: 2.0.0" in result.stderr
 
     (tmp_path / "body.md").write_text("Release: 1.2\n")
     assert run("parse", "--body-file", str(tmp_path / "body.md")).returncode == 1
@@ -79,3 +88,17 @@ def test_release_version_rules(tmp_path: Path) -> None:
     for tag in ("cli-v0.9.0", "cli-v0.11.0", "cli-v0.10.0"):
         subprocess.run(["git", "tag", tag], cwd=repo, check=True)
     assert run("latest", cwd=repo).stdout == "cli-v0.11.0\n"
+
+    for tag in ("cli-v1.0.0", "cli-v1.0.1", "cli-v1.9.0", "cli-v1.10.0", "cli-v2.0.0"):
+        subprocess.run(["git", "tag", tag], cwd=repo, check=True)
+    expected = {
+        "cli-v1.0.0": "1.0.0\n",
+        "cli-v1.0.1": "1.0.1\n1.0\n",
+        "cli-v1.9.0": "1.9.0\n1.9\n",
+        "cli-v1.10.0": "1.10.0\n1.10\n1\n",
+    }
+    for tag, names in expected.items():
+        assert run("image-tags", "--tag", tag, cwd=repo).stdout == names, tag
+    result = run("image-tags", "--tag", "v1.0.0", cwd=repo)
+    assert (result.returncode, result.stdout) == (1, "")
+    assert "'v1.0.0' is not cli-vX.Y.Z" in result.stderr

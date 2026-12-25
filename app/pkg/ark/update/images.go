@@ -21,7 +21,7 @@ import (
 // are left alone. No tag of an image a container uses (any project, running or
 // stopped) is removed. Returns the removed
 // references; errors are collected so one failure doesn't stop the rest.
-func (s *Service) RemoveOldImages(ctx context.Context, keep []string) ([]string, error) {
+func (s *Service) RemoveOldImages(ctx context.Context, keep []string, recipe *ResolvedRecipe) ([]string, error) {
 	keepRefs := map[string]bool{}
 	repos := []string{}
 	pinned := map[string]bool{}

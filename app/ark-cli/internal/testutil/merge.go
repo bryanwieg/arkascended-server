@@ -1,6 +1,8 @@
 package testutil
 
 import (
+	"cmp"
+
 	"ark-cli/internal/core"
 
 	"pkg/ark/host"
@@ -13,6 +15,7 @@ func MergeNonZeroAppDepFields(dst, src *core.AppDeps) {
 	if dst == nil || src == nil {
 		return
 	}
+	dst.Version = cmp.Or(src.Version, dst.Version)
 	if src.Ctx != nil {
 		dst.Ctx = src.Ctx
 	}
@@ -31,9 +34,7 @@ func MergeNonZeroAppDepFields(dst, src *core.AppDeps) {
 	if src.BackupService != nil {
 		dst.BackupService = src.BackupService
 	}
-	if src.UpdateService != nil {
-		dst.UpdateService = src.UpdateService
-	}
+	dst.UpdateService = cmp.Or(src.UpdateService, dst.UpdateService)
 	if src.ScheduleService != nil {
 		dst.ScheduleService = src.ScheduleService
 	}

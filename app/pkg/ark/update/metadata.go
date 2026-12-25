@@ -10,11 +10,12 @@ import (
 )
 
 const (
-	LabelOCIImageVersion = "org.opencontainers.image.version"
-	LabelOCIImageDesc    = "org.opencontainers.image.description"
-	LabelARKBuildID      = "io.ark.server.build_id"
-	LabelARKVersion      = "io.ark.server.version"
-	LabelARKRecipe       = "io.ark.recipe"
+	LabelOCIImageVersion  = "org.opencontainers.image.version"
+	LabelOCIImageDesc     = "org.opencontainers.image.description"
+	LabelARKBuildID       = "io.ark.server.build_id"
+	LabelARKVersion       = "io.ark.server.version"
+	LabelARKRecipe        = "io.ark.recipe"
+	LabelARKRecipeVersion = "io.ark.recipe.version"
 
 	ContainerVersionPath      = "/home/ark-user/ARK_SERVER_VERSION"
 	ContainerBuildIDPath      = "/home/ark-user/ARK_SERVER_BUILDID"

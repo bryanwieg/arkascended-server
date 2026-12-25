@@ -45,7 +45,7 @@ type BuildResult struct {
 // :<version> and :latest) from the recipe embedded in this binary, downloading
 // the server with SteamCMD into stateDir/build/work. An existing image for that
 // build is returned without building.
-func (s *Service) BuildLocalImage(ctx context.Context, stateDir string) (BuildResult, error) {
+func (s *Service) BuildLocalImage(ctx context.Context, stateDir string, recipe ResolvedRecipe) (BuildResult, error) {
 	buildID, err := s.FetchSteamLatestBuildID(ctx, stateDir)
 	if err != nil {
 		return BuildResult{}, fmt.Errorf("Error: cannot read ARK's current build from Steam: %w", err)
@@ -403,8 +403,7 @@ func (s *Service) ensureServiceImage(ctx context.Context, composeFile, service, 
 			return "", err
 		}
 		if !exists {
-			built, err := s.BuildLocalImage(ctx, StateDir(composeFile))
-			return built.Image, err
+			return s.resolveAndBuild(ctx, StateDir(composeFile))
 		}
 		info, err := s.InspectImageVersionInfo(ctx, latest)
 		if err != nil {
@@ -426,6 +425,14 @@ func (s *Service) ensureServiceImage(ctx context.Context, composeFile, service, 
 	if err != nil || image != LocalImageRef(steamBuildID) {
 		return "", fmt.Errorf("Error: image %s for %s is missing; run: ark-cli update instance --instance %s --rollout", image, service, service)
 	}
-	built, err := s.BuildLocalImage(ctx, StateDir(composeFile))
+	return s.resolveAndBuild(ctx, StateDir(composeFile))
+}
+
+func (s *Service) resolveAndBuild(ctx context.Context, stateDir string) (string, error) {
+	recipe, err := s.ResolveRecipe(ctx, stateDir)
+	if err != nil {
+		return "", err
+	}
+	built, err := s.BuildLocalImage(ctx, stateDir, recipe)
 	return built.Image, err
 }

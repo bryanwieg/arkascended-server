@@ -5,6 +5,7 @@ import (
 	"ark-cli/internal/core"
 
 	"pkg/ark/runtime"
+	"pkg/ark/update"
 )
 
 type UpdateCommandRequest struct {
@@ -80,7 +81,11 @@ func runUpdateCommand(req UpdateCommandRequest) error {
 		return err
 	}
 
-	rows, updates, err := planAndApplyImageUpdates(project, services, composeFile, req)
+	recipe, err := core.CurrentAppDeps().UpdateService.ResolveRecipe(core.CurrentAppDeps().Context(), update.StateDir(composeFile))
+	if err != nil {
+		return err
+	}
+	rows, updates, err := planAndApplyImageUpdates(project, services, composeFile, req, recipe)
 	if err != nil {
 		return err
 	}
@@ -95,12 +100,12 @@ func runUpdateCommand(req UpdateCommandRequest) error {
 	if req.Restart || req.Rollout {
 		err := rolloutUpdatedInstances(composeFile, updates)
 		// A successful rollout drops the instance's rollback image; remove it now that no container uses it.
-		compose.RemoveOldImages(core.CurrentAppDeps(), composeFile)
+		compose.RemoveOldImages(core.CurrentAppDeps(), composeFile, &recipe)
 		return err
 	}
 	for _, u := range updates {
 		core.Infof("Built %s. Switch with: ark-cli update instance --instance %s --rollout\n", u.To, u.Instance)
 	}
-	compose.RemoveOldImages(core.CurrentAppDeps(), composeFile)
+	compose.RemoveOldImages(core.CurrentAppDeps(), composeFile, &recipe)
 	return nil
 }

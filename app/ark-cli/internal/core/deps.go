@@ -17,6 +17,7 @@ import (
 // AppDeps groups side-effecting seams and top-level CLI wiring so tests can
 // inject behavior without patching package globals directly.
 type AppDeps struct {
+	Version         string // ark-cli's own version, or dev
 	Ctx             context.Context
 	Logger          *slog.Logger
 	Engine          ark.ContainerEngine

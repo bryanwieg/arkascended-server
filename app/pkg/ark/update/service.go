@@ -19,6 +19,8 @@ type Service struct {
 	Output io.Writer
 	// DiskUsage returns (free, total) bytes for a path; checked before a build.
 	DiskUsage func(path string) (int64, int64, error)
+	// Version is ark-cli's own version, or dev.
+	Version string
 }
 
 // New creates an update Service.

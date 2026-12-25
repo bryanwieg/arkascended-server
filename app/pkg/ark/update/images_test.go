@@ -92,7 +92,7 @@ func TestRemoveOldImagesKeepsTheFilesImageOfEachKeptBuild(t *testing.T) {
 		},
 		labels: map[string]map[string]string{"ark-server:latest": arkLabels("200")},
 	}
-	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server"})
+	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestRemoveOldImagesKeepsTheFilesImageOfEachKeptBuild(t *testing.T) {
 		},
 		labels: map[string]map[string]string{"ark-server:200-r": arkLabels("200"), "ark-server:100-r": arkLabels("100")},
 	}
-	removed, err = testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server:200-r", "ark-server:100-r"})
+	removed, err = testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server:200-r", "ark-server:100-r"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestRemoveOldImagesKeepsImagesAContainerUses(t *testing.T) {
 		labels: map[string]map[string]string{"arkserver/arkascended-server:200": arkLabels("200")},
 		inUse:  map[string]bool{"old": true},
 	}
-	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"docker.io/arkserver/arkascended-server:200"})
+	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"docker.io/arkserver/arkascended-server:200"}, nil)
 	if err != nil {
 		t.Fatalf("an image in use is skipped, not an error: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestRemoveOldImagesRemovesNothingWhenContainersCannotBeListed(t *testing.T)
 		labels:   map[string]map[string]string{"ark-server:latest": arkLabels("200")},
 		inUseErr: errors.New("daemon unavailable"),
 	}
-	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server:latest"})
+	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server:latest"}, nil)
 	if err == nil || len(removed) != 0 || len(f.tags["ark-server"]) != 2 {
 		t.Fatalf("expected an error and nothing removed, got removed %v, err %v", removed, err)
 	}
@@ -171,7 +171,7 @@ func TestRemoveOldImagesLeavesNonArkAndPinnedRepositoriesAlone(t *testing.T) {
 		labels: map[string]map[string]string{"nginx:1.25": {}},
 	}
 	removed, err := testService(f.engine()).RemoveOldImages(context.Background(),
-		[]string{"nginx:1.25", "ark-pinned:2@sha256:0123"})
+		[]string{"nginx:1.25", "ark-pinned:2@sha256:0123"}, nil)
 	// Only the build-cache prune looks up the files repository, for its anchors.
 	if err != nil || len(removed) != 0 || !slices.Equal(f.listed, []string{filesRepo}) {
 		t.Fatalf("expected only %s listed and nothing removed, got removed %v listed %v err %v", filesRepo, removed, f.listed, err)
@@ -184,7 +184,7 @@ func TestRemoveOldImagesReportsPruneErrorsAfterRemoving(t *testing.T) {
 		labels:   map[string]map[string]string{"ark-server:latest": arkLabels("200")},
 		pruneErr: errors.New("prune failed"),
 	}
-	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server:latest"})
+	removed, err := testService(f.engine()).RemoveOldImages(context.Background(), []string{"ark-server:latest"}, nil)
 	if !slices.Equal(removed, []string{"ark-server:100"}) || err == nil {
 		t.Fatalf("expected the removal plus the prune error, got %v, %v", removed, err)
 	}

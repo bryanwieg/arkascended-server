@@ -8,7 +8,7 @@ import (
 )
 
 // CheckLocalUpdate checks a local image for available updates against the latest Steam build.
-func (s *Service) CheckLocalUpdate(ctx context.Context, stateDir, image string) (LocalCheckResult, error) {
+func (s *Service) CheckLocalUpdate(ctx context.Context, stateDir, image string, recipe ResolvedRecipe) (LocalCheckResult, error) {
 	result := LocalCheckResult{Image: image}
 
 	info, err := s.InspectImageVersionInfo(ctx, image)

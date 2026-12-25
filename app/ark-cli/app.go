@@ -152,6 +152,7 @@ func (c *CLI) Main(args []string) {
 
 func Main() {
 	deps := core.DefaultAppDeps()
+	deps.Version = version
 	compose.WireDefaults(deps)
 	cmd.WireDefaults(deps)
 	core.SetCurrentAppDeps(deps)

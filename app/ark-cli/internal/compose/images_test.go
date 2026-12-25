@@ -44,7 +44,7 @@ func TestRemoveOldImagesReportsRemovalsAndOnlyWarnsOnFailure(t *testing.T) {
 		}
 		d.UpdateService = update.New(d.Engine, d.ComposeService, nil, d.Logger)
 	}, func() {
-		RemoveOldImages(core.CurrentAppDeps(), "docker-compose.yaml")
+		RemoveOldImages(core.CurrentAppDeps(), "docker-compose.yaml", nil)
 	})
 
 	if !strings.Contains(stdout.String(), "Removed old image ark-server:100") {
@@ -98,7 +98,7 @@ func TestRemoveOldImagesPrunesArkBuildContextLeftovers(t *testing.T) {
 			}
 			d.UpdateService = update.New(d.Engine, d.ComposeService, nil, d.Logger)
 		}, func() {
-			RemoveOldImages(core.CurrentAppDeps(), t.TempDir()+"/docker-compose.yaml")
+			RemoveOldImages(core.CurrentAppDeps(), t.TempDir()+"/docker-compose.yaml", nil)
 		})
 		return pruned, errOut.String()
 	}
@@ -143,7 +143,7 @@ func TestRemoveOldImagesKeepsPreviousImagesAndSkipsOnCorruptState(t *testing.T) 
 			}
 			d.UpdateService = update.New(d.Engine, d.ComposeService, nil, d.Logger)
 		}, func() {
-			RemoveOldImages(core.CurrentAppDeps(), composeFile)
+			RemoveOldImages(core.CurrentAppDeps(), composeFile, nil)
 		})
 	}
 

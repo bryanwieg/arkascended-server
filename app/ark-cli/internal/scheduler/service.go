@@ -221,6 +221,9 @@ func serviceEnv(s ServiceSettings) []string {
 	if s.LogRetentionDays != "" {
 		env = append(env, "ARK_LOG_RETENTION_DAYS="+s.LogRetentionDays)
 	}
+	if s.NoAutoUpdate {
+		env = append(env, "ARK_SCHEDULER_AUTO_UPDATE=false")
+	}
 	return env
 }
 

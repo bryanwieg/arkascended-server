@@ -174,8 +174,6 @@ func TestCLIIntegrationStartPinsLatestAndNeverPulls(t *testing.T) {
 	}
 }
 
-// TestCLIIntegrationStartLocalBuildsWhenMissing ensures --local triggers a local build when images are missing.
-// - Expect: engine.BuildImage is invoked and start succeeds.
 func TestCLIIntegrationStartLocalBuildsWhenMissing(t *testing.T) {
 	tempDir := t.TempDir()
 	composePath := filepath.Join(tempDir, "docker-compose.yaml")

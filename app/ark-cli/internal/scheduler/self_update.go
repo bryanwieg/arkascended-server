@@ -31,7 +31,6 @@ type selfUpdater struct {
 	last        atomic.Pointer[health.SelfUpdate]
 }
 
-// run checks at start and every selfUpdateInterval until ctx ends.
 func (u *selfUpdater) run(ctx context.Context) {
 	own, err := ark.ParseVersion(u.d.Version)
 	if err != nil || os.Getenv("ARK_SCHEDULER_AUTO_UPDATE") == "false" {

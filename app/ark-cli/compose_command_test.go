@@ -163,7 +163,6 @@ func TestRunStopUsesComposeStop(t *testing.T) {
 	}
 }
 
-// TestRunStartBuildsWhenMissing checks start builds the image when it is missing.
 func TestRunStartBuildsWhenMissing(t *testing.T) {
 	// An absolute path keeps the build's .ark-manage state out of the package folder.
 	setEnv(t, "COMPOSE_FILE", t.TempDir()+"/"+composeTestFile)

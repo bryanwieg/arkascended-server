@@ -5,7 +5,7 @@ FROM scratch AS recipe
 ARG VERSION=dev
 ARG MIN_CLI
 LABEL io.ark.recipe.min-cli="${MIN_CLI}" org.opencontainers.image.version="${VERSION}"
-# Only the files the recipe ID is hashed over (container/embed.go); the Go files stay out.
+# Only the files the recipe ID is hashed over (container/recipe.go); the Go files stay out.
 COPY container/.dockerignore container/base.dockerfile container/dockerfile container/dockerfile.files container/dockerfile.labels /recipe/
 # work is the SteamCMD download folder of files/build.sh, about 12 GB.
 COPY --exclude=**/__pycache__ --exclude=work container/files /recipe/files/

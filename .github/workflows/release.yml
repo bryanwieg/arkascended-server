@@ -1,8 +1,7 @@
 # Releases ark-cli per merged PR: every commit on main whose PR description states
 # `Release: X.Y.Z` becomes tag and GitHub release cli-vX.Y.Z, with the binary
 # attached by cli.yml, which from 1.0.0 on first publishes the recipe image and the
-# ark-cli image to GHCR. One release covers app/ and container/: the image recipe is
-# embedded in ark-cli, so recipe changes ship only in a CLI release.
+# ark-cli image to GHCR. One release covers app/ and container/.
 # Each run first finishes tags an earlier run left without release, binary or images.
 # Reusable-workflow calls are needed because tags and releases created with
 # GITHUB_TOKEN do not trigger other workflows. workflow_dispatch: auto-merge.yml

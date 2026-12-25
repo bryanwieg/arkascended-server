@@ -42,9 +42,8 @@ type BuildResult struct {
 }
 
 // BuildLocalImage builds ark-server:<Steam's current ARK build ID>-<recipe ID> (also tagged
-// :<version> and :latest) from recipe, downloading
-// the server with SteamCMD into stateDir/build/work. An existing image for that
-// build is returned without building.
+// :<version> and :latest) from recipe, downloading the server with SteamCMD into
+// stateDir/build/work. An existing image for that build is returned without building.
 func (s *Service) BuildLocalImage(ctx context.Context, stateDir string, recipe ResolvedRecipe) (BuildResult, error) {
 	buildID, err := s.FetchSteamLatestBuildID(ctx, stateDir, recipe)
 	if err != nil {
@@ -290,9 +289,8 @@ func (s *Service) seedDepotCache(ctx context.Context, depotCache string) error {
 	return nil
 }
 
-// ensureBaseImage makes the base image for recipe (its BaseImageRef)
-// available: a local copy, else pulled from GHCR, else built here from
-// base.dockerfile under the same name, so an update never depends on GHCR.
+// ensureBaseImage returns recipe's base image: a local copy, else pulled from GHCR, else
+// built here from base.dockerfile under the same name, so the base never depends on GHCR.
 func (s *Service) ensureBaseImage(ctx context.Context, contextDir string, recipe ResolvedRecipe) (string, error) {
 	ref := recipe.BaseImageRef()
 	exists, err := s.engine.ImageExists(ctx, ref)

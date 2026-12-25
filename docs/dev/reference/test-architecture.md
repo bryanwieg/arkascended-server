@@ -215,6 +215,7 @@ Packages and the commands they register (`app/ark-cli/internal/cmd/registry_entr
 | Package | Commands | Key seams |
 |---|---|---|
 | `backup/` | `create backup`, `validate backup`, `prune backups`, `restore backup` | `BackupService` fields (`DiskUsage`), `MockCompose.LoadProjectFn`/`RunningServicesFn`/`RunOneOffFn`, `MockCommandRunner.RunFn`, `ARK_BACKUP_DIR` |
+| `cliupdate/` | `update cli` | `AppDeps.CLIUpdate` with its own `HTTPClient`, `CacheDir`, `BinaryPath` and `Now` |
 | `compose/` | `start`, `stop`, `restart`, `save`, `logs instance` | Own `withPatchedAppDeps` and helper copies (`testutil` imports `compose`, so importing it back is a cycle); `MockCompose.LoadProjectFn`, `MockEngine.ImageTagsFn`/`ImageLabelsFn` |
 | `create/` | `create instance` | Settings validation; filesystem fixtures |
 | `health/` | `check instance`, `wait instance`, `validate compose` | `MockHealthChecker.IsReadyFn`/`WaitFor*Fn` |
@@ -225,9 +226,9 @@ Packages and the commands they register (`app/ark-cli/internal/cmd/registry_entr
 | `reconfigure/` | `reconfigure instance`, `enable`/`disable remote-rcon` | `MockCompose.LoadProjectFn`/`SaveProjectFn`/`RunningServicesFn`, `RestartStopInstance`/`RestartStartInstance` |
 | `remove/` | `remove instance`, `teardown instances` | `MockCompose.DownFn`/`KillFn`, `RemoveVolume`, `core.IsInteractiveTerminal` |
 | `schedule/` | `create`, `update`, `enable`, `disable`, `remove`, `show`, `check`, `run`, `validate schedule`; `list schedules` | `overrideSchedulePathsForTest`, `writeScheduleFixture`, `RunBackupFromSchedule` |
-| `scheduler/` | `enable`, `disable`, `run`, `check scheduler` | `executablePath` (static binary fixture), `healthListenAddr` (`127.0.0.1:0`), `MockEngine.RootlessFn`/`ImageExistsFn`/`BuildImageFn`, `MockCompose.UpFn`/`StopFn`/`RemoveFn`, `Runtime.LookPath`/`RunCommand`, `ARK_SCHEDULER_SOCKET` |
+| `scheduler/` | `enable`, `disable`, `run`, `check scheduler` | `AppDeps.Version` (picks the published image), `healthListenAddr` (`127.0.0.1:0`), `MockEngine.RootlessFn`/`PullImageFn`/`ImageTagsFn`, `MockCompose.UpFn`/`StopFn`/`RemoveFn`, `Runtime.LookPath`/`RunCommand`, `ARK_SCHEDULER_SOCKET` |
 | `show/` | `show instance`, `list instances`, `show compose`, `show volume-paths`, `show backup`, `list backups` | `MockCompose.LoadProjectFn`, `MockEngine.VolumeMountpointFn`, `RunningServiceSnapshot`, `HostDeps.FetchText` |
-| `update/` | `update instance` | `Engine` mock (`ImageLabelsFn`, `ImageExistsFn`, `RunContainerFn` for the SteamCMD lookup), `ARK_STEAM_BUILD_ID`, `DiskUsageForPath`, `RestartStopInstance`/`RestartStartInstance` |
+| `update/` | `update instance` | `Engine` mock (`ImageLabelsFn`, `ImageExistsFn`, `RunContainerFn` for the SteamCMD lookup), `ARK_STEAM_BUILD_ID`, `ARK_RECIPE` (the repo's `container/`), `DiskUsageForPath`, `RestartStopInstance`/`RestartStartInstance` |
 
 ## Environment variables affecting tests
 

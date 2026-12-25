@@ -155,10 +155,12 @@ CLI: `app/ark-cli/internal/update/`. Domain: `app/pkg/ark/update/` (`local.go`,
 flowchart TD
     A[ark-cli update instance] --> B[LoadProject]
     B --> C[Resolve target services]
-    C --> D{Image repo is ark-server?}
+    C --> C1[ResolveRecipe: ARK_RECIPE folder, else pull the recipe image]
+    C1 --> D{Image repo is ark-server?}
     D -->|"no"| W[Row: warn, only locally built ark-server images are supported]
     D -->|"yes"| F[CheckLocalUpdate]
     F --> F1[InspectImageVersionInfo: build ID + recipe labels]
+    F1 -->|"image's recipe version is newer"| H
     F1 --> F2{ARK_STEAM_BUILD_ID set?}
     F2 -->|"yes, all digits"| G{build ID or recipe differs?}
     F2 -->|"no"| F3[FetchSteamLatestBuildID: steam-build-id.sh in a SteamCMD container]
@@ -309,7 +311,7 @@ success/failed`.
 ```mermaid
 flowchart TD
     A[ark-cli enable scheduler] --> A1[schedulerComposeDir: compose file's dir, no symlink outside it]
-    A1 --> A2[CheckStatic + BuildImage ark-scheduler:hash from os.Executable, unless it exists]
+    A1 --> A2[PullImage ghcr.io/bryanwieg/ark-cli:major, unless --image names one]
     A2 --> A3[DetectServiceSettings: socket, rootless?, user/group, TZ, ARK_BACKUP_DIR]
     A3 --> A4[RenderService → replace ark-scheduler block; load-check before rename]
     A4 --> A5[Up ark-scheduler]
@@ -319,6 +321,8 @@ flowchart TD
     B --> B2[schedule.Runner.Run: CatchUp, then each minute Step]
     B2 --> B3[due schedule → RunScheduleOnce, one at a time]
     B --> B10[logcapture.Capture.Run: events, followers, 1 s batches to Store.Append, daily prune]
+    B --> B11[selfUpdater.run: pull the image at start, then hourly]
+    B11 -->|"newer version, no schedule running"| B12[one-off run scheduler --recreate → Up ark-scheduler]
     B --> B4[health.Monitor.Run: Round at start, then each minute]
     B4 --> B5[LoadProject → per instance: LockHeld? busy : Probe.Check]
     B5 --> B6[Schedules: ScheduleService.Health]

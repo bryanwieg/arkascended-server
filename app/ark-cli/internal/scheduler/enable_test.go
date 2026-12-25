@@ -2,8 +2,8 @@ package scheduler
 
 // Tests: enable scheduler inserts/refreshes one service block and ups it, keeps the health port but not --image,
 // refuses a dev build without --image, a bad port or an empty --image before any change, runs a prebuilt image
-// without pulling, works from another working directory, warns about a leftover schedules.yaml; disable removes the block with the stop_grace_period timeout and is a no-op when
-// absent.
+// without pulling, works from another working directory, warns about a leftover schedules.yaml; disable removes the
+// block with the stop_grace_period timeout and is a no-op when absent.
 
 import (
 	"context"

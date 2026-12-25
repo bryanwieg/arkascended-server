@@ -32,7 +32,7 @@ type ServiceSettings struct {
 	WebhookURL  string // ARK_UPDATE_WEBHOOK_URL when set, else ""
 	// LogRetentionDays is ARK_LOG_RETENTION_DAYS when set, else "" (the scheduler's default applies).
 	LogRetentionDays string
-	// NoAutoUpdate turns self-update off. Only then is ARK_SCHEDULER_AUTO_UPDATE written, as false.
+	// Only true writes ARK_SCHEDULER_AUTO_UPDATE, as false.
 	NoAutoUpdate bool
 }
 

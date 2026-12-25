@@ -1,24 +1,26 @@
 # How Updates Work
 
 ARK images are built on the host from Steam's current public build. No ARK
-image is published or pulled; only the ARK-free base image comes from
-`ghcr.io`. Server files live inside the immutable image; only
+image is published or pulled; only the build recipe and the ARK-free base image
+come from `ghcr.io`. Server files live inside the immutable image; only
 `ShooterGame/Saved` and clusters are volumes, so rollback is a tag switch.
 
 ## Building an image
 
 `ark-cli` builds `ark-server:<steam build id>-<recipe id>` (also tagged
-`ark-server:<version>` and `ark-server:latest`). The build recipe is embedded
-in `ark-cli` and extracted to `<compose dir>/.ark-manage/build/context`. The
-recipe ID is its hash, so an `ark-cli` with changed container scripts builds a
-new image even when ARK hasn't updated.
+`ark-server:<version>` and `ark-server:latest`). The build recipe is
+pulled from `ghcr.io/bryanwieg/ark-server-recipe`: the newest one of your
+`ark-cli`'s major version, so the host and the scheduler build the same image.
+If the pull fails, the newest usable copy on the host is used. The recipe ID is
+the recipe's hash, so changed container scripts build a new image even when ARK
+hasn't updated.
 
 - The first `start instance` builds the image if it does not exist yet and
   pins compose to `ark-server:<build-id>-<recipe-id>`. If that image already
   exists, no build happens.
 - The server files are built first into their own image,
   `ark-server-files:<steam build id>-<files recipe id>`, and the server image is
-  built on it. A rebuild for a new `ark-cli` on the same ARK build reuses that
+  built on it. A rebuild for a new recipe on the same ARK build reuses that
   image, so it downloads nothing and copies no server files; only a new ARK
   build, a changed server-files recipe or base image, or `ARK_BUILD_NO_CACHE`
   rebuilds it.
@@ -37,8 +39,9 @@ are usually much shorter. An image that already exists is reused. Host, disk and
 
 `update instance` compares the instance's `io.ark.server.build_id` image label
 with Steam's current public build, and its `io.ark.recipe` label with the
-recipe embedded in this `ark-cli`. Either difference is an update. Images built
-before recipe labels existed count as a recipe change once.
+pulled recipe. Either difference is an update. Images built before recipe labels
+existed count as a recipe change once. An image built from a newer recipe than
+the pulled one is kept; the table then says to update `ark-cli`.
 
 1. `--check` only prints the comparison table. Its `target` column shows
    Steam's build (`build <id>`): the ARK version is only known from the built
@@ -97,8 +100,8 @@ the CLI keeps each instance's current image, plus the `ark-server-files` image
 of each kept image's ARK build, which the next build for that ARK build starts
 from. During `--rollout`, the image an instance ran before (the rollback image)
 is kept too, until the new image is ready; the cleanup at the end of the
-rollout then removes it. Older `ark-server` and `ark-server-files` images are
-removed. After each build, and in this cleanup
+rollout then removes it. Older `ark-server` images are removed; older
+`ark-server-files` and base images only after `update instance`. After each build, and in this cleanup
 after start and update, ark-cli removes its own build cache: the copies of the
 server files and of the build upload (the build context). Other build cache on
 the host is left alone, except that a large unused upload of another project's

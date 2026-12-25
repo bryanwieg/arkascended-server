@@ -40,12 +40,13 @@ together by `go.work` (`app/ark-cli`, `app/ark-web`, `app/pkg/ark`,
   and the two-phase start display
 - `app/ark-cli/internal/compose/assets/docker-compose.defaults.yaml` — base
   compose template used by `create instance`
-- `app/ark-cli/internal/{backup,compose,create,health,host,ini,listenport,reachability,reconfigure,remove,schedule,show,update}/` —
+- `app/ark-cli/internal/{backup,cliupdate,compose,create,health,host,ini,listenport,reachability,reconfigure,remove,schedule,show,update}/` —
   command handler packages, one per verb group
 - `app/ark-cli/internal/scheduler/` — `enable`/`disable`/`run`/`check scheduler`:
-  renders the `ark-scheduler` compose service (`service.go`), builds its image
+  renders the `ark-scheduler` compose service (`service.go`), pulls its image
   and edits compose (`enable.go`), runs the schedule and monitor loops and
-  `GET /health` (`scheduler.go`), prints the health report (`check.go`),
+  `GET /health` (`scheduler.go`), replaces itself with a newer release
+  (`self_update.go`), prints the health report (`check.go`),
   removes ark-cli's old crontab block (`crontab.go`)
 - `app/ark-cli/internal/compose/lock.go` — `WithInstanceLocks`: lifecycle
   commands hold the instance lock, waiting up to 15m
@@ -102,9 +103,10 @@ Commands use `docker-compose.yaml` in the current directory; override with
   `runs.go` (RunParser), `sessions.go` (SessionParser)
 - `app/pkg/ark/schedule/` — schedule CRUD, cron parsing, state tracking;
   `runner.go` (due runs and catch-up for the scheduler), `health.go`
-  (schedule health), `image.go` (builds `ark-scheduler:<hash>` from the
-  binary)
-- `app/pkg/ark/update/` — image update checking, host builds, safe rollout and
+  (schedule health), `image.go` (the published scheduler image, cleanup of the
+  local ones older versions built)
+- `app/pkg/ark/cliupdate/` — finds, verifies and installs `ark-cli` releases
+- `app/pkg/ark/update/` — recipe resolution (`recipe.go`), image update checking, host builds, safe rollout and
   rollback, update state and webhook
 
 ## Container runtime scripts
@@ -172,8 +174,8 @@ Commands use `docker-compose.yaml` in the current directory; override with
 - `container/files/` — downloads the server files for the files image: `build.sh`, `download.sh`,
   `steam-build-id.sh` (public build ID lookup), `steamcmd.dockerfile`, `scripts/installer/` (SteamCMD install
   in a throwaway container, layer split)
-- `container/embed.go` — Go module `arkcontainer` embedding the build recipe
-  (`dockerfile`, scripts, `files/`) in the `ark-cli` binary; extracted to
+- `container/recipe.go` — Go package `arkcontainer`: loads the build recipe
+  (`dockerfile`, scripts, `files/`) from a folder and hashes it; extracted to
   `<compose dir>/.ark-manage/build/context` at build time
 
 See [image-build.md](image-build.md).
@@ -215,16 +217,17 @@ See [image-build.md](image-build.md).
 - `.github/changed.sh` — CI change groups: whether a branch touches a group,
   and a hash of the group's files for pass markers
 - `.github/release-version.py` — the expected `Release: X.Y.Z` line from a PR
-  title and the latest `cli-v*` tag, and its check
+  title and the latest `cli-v*` tag, its check, and a release's image tags
+- `.github/release-images.dockerfile` — the recipe and `ark-cli` images of a release
 - `.github/workflows/` — GitHub Actions: `cli.yml` (Go tests and lint, CLI
-  release binary), `image.yml` (container unit tests, build and smoke tests,
+  release binary and images), `image.yml` (container unit tests, build and smoke tests,
   base image publishing), `python.yml` (ruff lint), `version.yml` (the PR's
   `Release:` line), `base-refresh.yml` (monthly base refresh PR),
   `proton-update.yml` and `go-update.yml` (GE-Proton and Go update PRs),
   `auto-merge.yml` (hourly: merges one passing bot PR), `release.yml` (tags and
   releases each merged PR that states a version). See [ci.md](ci.md).
 - `.github/dependabot.yml` — Dependabot config
-- `docker-compose.dev.yaml` — dev compose file building `container/dockerfile`, plus an `ark-scheduler` service built from `app/ark-cli/ark-cli`
+- `docker-compose.dev.yaml` — dev compose file building `container/dockerfile`, plus an `ark-scheduler` service built from `app/ark-cli/ark-cli` and `container/`
 - `clean-repo.sh` — remove generated temp data, logs and caches
   (`--dry-run`)
 
@@ -245,7 +248,6 @@ compose file itself (`x-ark-schedules`).
 - `.ark-manage/locks/schedule-<name>.lock` — per-schedule lock files
 - `.ark-manage/state/scheduler/health.json` — scheduler health report
   (compose dir)
-- `.ark-manage/build/scheduler/` — scheduler image build context (compose dir)
 - `.ark-manage/build/context/` — extracted image build recipe
 - `backups/<instance>/` — default backup root (override `ARK_BACKUP_DIR`)
 - `.ark-tmp/` — CLI temp files (override `ARK_TMP_DIR`)

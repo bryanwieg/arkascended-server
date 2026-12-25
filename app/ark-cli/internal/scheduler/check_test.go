@@ -1,8 +1,8 @@
 package scheduler
 
 // Tests: check scheduler with a missing, unreadable, stale, healthy and unhealthy report (exit and output),
-// the --json shape, and the warnings when the compose file's scheduler runs a legacy image or another major, has self-update
-// off or failed its last self-update check.
+// the --json shape, and the warnings when the compose file's scheduler runs a legacy image or another major, has
+// self-update off or failed its last self-update check.
 
 import (
 	"encoding/json"

@@ -54,8 +54,6 @@ func RunCheckScheduler(d *core.AppDeps, args []string) error {
 	return nil
 }
 
-// printReport prints the report as a table of checks, then the last self-update check, the compose error and
-// recent restarts.
 func printReport(r health.Report) {
 	core.Infof("Health report of %s\n", r.Time.Format(time.RFC3339))
 	rows := [][]string{{"INSTANCE", "STATE", "CHECK", "RESULT", "DETAIL"}}
@@ -97,10 +95,9 @@ var (
 	releaseImageRE = regexp.MustCompile(`^` + regexp.QuoteMeta(schedule.ImageRepo) + `:(0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){0,2}$`)
 )
 
-// warnImageMismatch warns when the compose file's scheduler runs a locally built image or another major than this
-// ark-cli, or a published image with self-update off. Silent when the project does not load: the check is about
-// health, the image is a hint. Silent too for any other image (such as the dev compose's ark-scheduler:dev): enable
-// scheduler would replace the user's choice.
+// warnImageMismatch is silent when the project does not load: the check is about health, the image is a hint.
+// Silent too for an image that is neither legacy nor published (such as the dev compose's ark-scheduler:dev):
+// enable scheduler would replace the user's choice.
 func warnImageMismatch(d *core.AppDeps, composeFile string) {
 	project, err := d.ComposeService.LoadProject(d.Context(), composeFile)
 	if err != nil || !project.HasScheduler() {

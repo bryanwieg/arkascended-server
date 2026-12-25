@@ -20,8 +20,6 @@ import (
 	"github.com/compose-spec/compose-go/v2/types"
 )
 
-// TestEnsureLocalImagesBuildsWhenMissing validates local start builds when images are absent.
-// - Expect: runLocalBuild is invoked when dockerImageExists returns false.
 func TestEnsureLocalImagesBuildsWhenMissing(t *testing.T) {
 	tmp := t.TempDir()
 	composeFile := filepath.Join(tmp, "docker-compose.yaml")

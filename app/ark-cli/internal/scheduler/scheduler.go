@@ -121,7 +121,8 @@ func notifyStop(stop func()) (resubscribe, unsubscribe func()) {
 	}
 }
 
-// serveHealth serves the monitor's latest report on ln until shutdown, and calls failed if serving ends before it.
+// serveHealth serves the monitor's latest report on ln until shutdown. It calls failed whenever serving ends, also
+// after shutdown.
 func serveHealth(ln net.Listener, monitor *health.Monitor, failed func()) (shutdown func() error) {
 	srv := &http.Server{Handler: health.Handler(monitor.Latest, time.Now), ReadHeaderTimeout: 5 * time.Second}
 	served := make(chan error, 1)

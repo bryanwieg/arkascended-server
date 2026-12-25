@@ -60,8 +60,6 @@ func RunEnableScheduler(d *core.AppDeps, args []string) error {
 	return startScheduler(d, composeFile, composeDir, ref, settings.HealthPort)
 }
 
-// keepStoredChoices sets the opt-out from --auto-update and, for each choice whose flag was not given, keeps
-// the one of the current scheduler service.
 func keepStoredChoices(s ServiceSettings, fs *flag.FlagSet, project *ark.ComposeProject) ServiceSettings {
 	s.NoAutoUpdate = fs.Lookup("auto-update").Value.String() == "false"
 	if !project.HasScheduler() {

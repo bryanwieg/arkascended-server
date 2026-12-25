@@ -30,6 +30,14 @@ func testService(engine ark.ContainerEngine) *Service {
 	return s
 }
 
+var testRecipe = func() ResolvedRecipe {
+	recipe, err := arkcontainer.Load(os.DirFS("../../../../container"))
+	if err != nil {
+		panic(err)
+	}
+	return ResolvedRecipe{Recipe: recipe, Version: "1.2.3"}
+}()
+
 // --- Metadata tests ---
 
 func TestInspectImageVersionInfo(t *testing.T) {
@@ -79,7 +87,7 @@ func TestCheckLocalUpdateDetectsNewBuildID(t *testing.T) {
 	}
 	s := testService(engine)
 	t.Setenv(SteamBuildIDEnv, "200")
-	result, err := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:latest", ResolvedRecipe{})
+	result, err := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:latest", testRecipe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +113,7 @@ func TestCheckLocalUpdateDetectsRecipeChange(t *testing.T) {
 				},
 			})
 			t.Setenv(SteamBuildIDEnv, "200")
-			result, err := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:200", ResolvedRecipe{})
+			result, err := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:200", testRecipe)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -123,7 +131,7 @@ func TestCheckLocalUpdateMissingBuildID(t *testing.T) {
 		},
 	}
 	s := testService(engine)
-	result, _ := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:latest", ResolvedRecipe{})
+	result, _ := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:latest", testRecipe)
 	if !result.CheckFailed || !strings.Contains(result.Message, "build id label missing") {
 		t.Fatalf("expected check failed, got: %+v", result)
 	}
@@ -240,7 +248,7 @@ func newBuildRig() *buildRig {
 func TestBuildLocalImageBuildsFromEmbeddedRecipe(t *testing.T) {
 	r := newBuildRig()
 	stateDir := t.TempDir()
-	result, err := r.service().BuildLocalImage(context.Background(), stateDir, ResolvedRecipe{})
+	result, err := r.service().BuildLocalImage(context.Background(), stateDir, testRecipe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +293,7 @@ func TestBuildLocalImageBuildsFromEmbeddedRecipe(t *testing.T) {
 	if err := os.MkdirAll(cache, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := failed.service().BuildLocalImage(context.Background(), failedState, ResolvedRecipe{}); err == nil {
+	if _, err := failed.service().BuildLocalImage(context.Background(), failedState, testRecipe); err == nil {
 		t.Fatal("want the stage 1 failure")
 	}
 	assertNoServerFiles(t, failedState)
@@ -320,7 +328,7 @@ func TestBuildLocalImageGetsTheBaseImage(t *testing.T) {
 			r := newBuildRig()
 			r.exists = map[string]bool{base: tc.local}
 			r.pullErr = tc.pullErr
-			if _, err := r.service().BuildLocalImage(context.Background(), t.TempDir(), ResolvedRecipe{}); err != nil {
+			if _, err := r.service().BuildLocalImage(context.Background(), t.TempDir(), testRecipe); err != nil {
 				t.Fatal(err)
 			}
 			if pulled := len(r.pulls) > 0; pulled != tc.wantPull || (pulled && r.pulls[0] != base) {
@@ -349,7 +357,7 @@ func TestBuildLocalImageReusesFilesImage(t *testing.T) {
 	r.exists[LocalFilesImageRef("200")] = true
 	r.free = 0
 	stateDir := t.TempDir()
-	result, err := r.service().BuildLocalImage(context.Background(), stateDir, ResolvedRecipe{})
+	result, err := r.service().BuildLocalImage(context.Background(), stateDir, testRecipe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +393,7 @@ func TestBuildLocalImageBuildsTheFilesImage(t *testing.T) {
 			r := newBuildRig()
 			r.exists[files] = tc.exists
 			stateDir := t.TempDir()
-			if _, err := r.service().BuildLocalImage(context.Background(), stateDir, ResolvedRecipe{}); err != nil {
+			if _, err := r.service().BuildLocalImage(context.Background(), stateDir, testRecipe); err != nil {
 				t.Fatal(err)
 			}
 			if len(r.runs) != 1 || len(r.builds) != 4 || fmt.Sprint(r.withFiles) != "[false true false false]" {
@@ -406,7 +414,7 @@ func TestBuildLocalImageBuildsTheFilesImage(t *testing.T) {
 	t.Run("files build fails", func(t *testing.T) {
 		r := newBuildRig()
 		r.failTag = files
-		_, err := r.service().BuildLocalImage(context.Background(), t.TempDir(), ResolvedRecipe{})
+		_, err := r.service().BuildLocalImage(context.Background(), t.TempDir(), testRecipe)
 		if err == nil || !strings.Contains(err.Error(), "server files image build failed") {
 			t.Fatalf("err = %v, want the files image build failure", err)
 		}
@@ -453,7 +461,7 @@ func TestBuildLocalImagePrunesArkBuildCache(t *testing.T) {
 			s := r.service()
 			var logs bytes.Buffer
 			s.logger = slog.New(slog.NewTextHandler(&logs, nil))
-			result, err := s.BuildLocalImage(context.Background(), t.TempDir(), ResolvedRecipe{})
+			result, err := s.BuildLocalImage(context.Background(), t.TempDir(), testRecipe)
 			if gotErr := fmt.Sprint(err); (tc.wantErr == "" && err != nil) || !strings.Contains(gotErr, tc.wantErr) {
 				t.Fatalf("error %v, want %q", err, tc.wantErr)
 			}
@@ -476,7 +484,7 @@ func TestBuildLocalImagePrunesArkBuildCache(t *testing.T) {
 func TestBuildLocalImageSkipsExistingBuild(t *testing.T) {
 	r := newBuildRig()
 	r.exists[LocalImageRef("200")] = true
-	result, err := r.service().BuildLocalImage(context.Background(), t.TempDir(), ResolvedRecipe{})
+	result, err := r.service().BuildLocalImage(context.Background(), t.TempDir(), testRecipe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -517,7 +525,7 @@ func TestBuildLocalImageRefusesWithoutWork(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, err := r.service().BuildLocalImage(context.Background(), stateDir, ResolvedRecipe{})
+			_, err := r.service().BuildLocalImage(context.Background(), stateDir, testRecipe)
 			if tc.want == "" {
 				if err != nil {
 					t.Fatalf("err = %v, want the build to pass the disk check", err)
@@ -544,7 +552,7 @@ func TestBuildLocalImageStage1Failure(t *testing.T) {
 	s.engine = &arktest.MockEngine{
 		BuildImageFn: func(_ context.Context, _ ark.BuildRequest) error { return errors.New("build failed") },
 	}
-	_, err := s.BuildLocalImage(context.Background(), t.TempDir(), ResolvedRecipe{})
+	_, err := s.BuildLocalImage(context.Background(), t.TempDir(), testRecipe)
 	if err == nil || !strings.Contains(err.Error(), "base image build failed") {
 		t.Fatalf("expected base build error, got: %v", err)
 	}
@@ -578,7 +586,7 @@ func TestBuildLocalImageReportsDownloadFailureReason(t *testing.T) {
 				}
 				return 8, nil
 			}
-			_, err := s.BuildLocalImage(context.Background(), stateDir, ResolvedRecipe{})
+			_, err := s.BuildLocalImage(context.Background(), stateDir, testRecipe)
 			if err == nil || !strings.HasSuffix(err.Error(), tc.want) {
 				t.Fatalf("got %v, want ...%q", err, tc.want)
 			}
@@ -603,7 +611,7 @@ func TestBuildLocalImageRunsSteamCMDThroughEngine(t *testing.T) {
 			var output bytes.Buffer
 			s.Output = &output
 			stateDir := t.TempDir()
-			if _, err := s.BuildLocalImage(context.Background(), stateDir, ResolvedRecipe{}); err != nil {
+			if _, err := s.BuildLocalImage(context.Background(), stateDir, testRecipe); err != nil {
 				t.Fatal(err)
 			}
 			filesDir := filepath.Join(stateDir, "build", "context", "files")
@@ -653,7 +661,7 @@ func TestBuildLocalImageSeedsDepotCache(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err := r.service().BuildLocalImage(context.Background(), stateDir, ResolvedRecipe{}); err != nil {
+			if _, err := r.service().BuildLocalImage(context.Background(), stateDir, testRecipe); err != nil {
 				t.Fatal(err)
 			}
 			want := []string{"ark-server:latest:/home/ark-user/.local/share/Steam/depotcache -> " + depotCache}

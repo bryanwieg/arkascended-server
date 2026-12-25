@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	arkcontainer "ark-container"
@@ -46,7 +47,7 @@ type BuildResult struct {
 // the server with SteamCMD into stateDir/build/work. An existing image for that
 // build is returned without building.
 func (s *Service) BuildLocalImage(ctx context.Context, stateDir string, recipe ResolvedRecipe) (BuildResult, error) {
-	buildID, err := s.FetchSteamLatestBuildID(ctx, stateDir)
+	buildID, err := s.FetchSteamLatestBuildID(ctx, stateDir, recipe)
 	if err != nil {
 		return BuildResult{}, fmt.Errorf("Error: cannot read ARK's current build from Steam: %w", err)
 	}
@@ -365,12 +366,13 @@ func (s *Service) EnsureLocalImages(ctx context.Context, composeFile string, pro
 		return errors.New("Error: compose config has no services to start.")
 	}
 	pins := map[string]string{}
+	resolve := sync.OnceValues(func() (ResolvedRecipe, error) { return s.ResolveRecipe(ctx, StateDir(composeFile)) })
 	for _, name := range services {
 		svc, ok := project.Project.Services[name]
 		if !ok {
 			continue
 		}
-		image, err := s.ensureServiceImage(ctx, composeFile, name, svc.Image)
+		image, err := s.ensureServiceImage(ctx, composeFile, name, svc.Image, resolve)
 		if err != nil {
 			return err
 		}
@@ -391,7 +393,7 @@ func (s *Service) EnsureLocalImages(ctx context.Context, composeFile string, pro
 }
 
 // ensureServiceImage returns the ark-server:<build ID>[-<recipe ID>] image a service must run.
-func (s *Service) ensureServiceImage(ctx context.Context, composeFile, service, image string) (string, error) {
+func (s *Service) ensureServiceImage(ctx context.Context, composeFile, service, image string, resolve func() (ResolvedRecipe, error)) (string, error) {
 	repo, tag, _ := strings.Cut(strings.TrimSpace(image), ":")
 	if repo != DefaultLocalImageName {
 		return "", fmt.Errorf("Error: %s uses image %q; only locally built %s images are supported", service, image, DefaultLocalImageName)
@@ -403,7 +405,7 @@ func (s *Service) ensureServiceImage(ctx context.Context, composeFile, service, 
 			return "", err
 		}
 		if !exists {
-			return s.resolveAndBuild(ctx, StateDir(composeFile))
+			return s.resolveAndBuild(ctx, StateDir(composeFile), resolve)
 		}
 		info, err := s.InspectImageVersionInfo(ctx, latest)
 		if err != nil {
@@ -421,15 +423,19 @@ func (s *Service) ensureServiceImage(ctx context.Context, composeFile, service, 
 	if err != nil || exists {
 		return image, err
 	}
-	steamBuildID, err := s.FetchSteamLatestBuildID(ctx, StateDir(composeFile))
+	recipe, err := resolve()
+	if err != nil {
+		return "", err
+	}
+	steamBuildID, err := s.FetchSteamLatestBuildID(ctx, StateDir(composeFile), recipe)
 	if err != nil || image != LocalImageRef(steamBuildID) {
 		return "", fmt.Errorf("Error: image %s for %s is missing; run: ark-cli update instance --instance %s --rollout", image, service, service)
 	}
-	return s.resolveAndBuild(ctx, StateDir(composeFile))
+	return s.resolveAndBuild(ctx, StateDir(composeFile), resolve)
 }
 
-func (s *Service) resolveAndBuild(ctx context.Context, stateDir string) (string, error) {
-	recipe, err := s.ResolveRecipe(ctx, stateDir)
+func (s *Service) resolveAndBuild(ctx context.Context, stateDir string, resolve func() (ResolvedRecipe, error)) (string, error) {
+	recipe, err := resolve()
 	if err != nil {
 		return "", err
 	}

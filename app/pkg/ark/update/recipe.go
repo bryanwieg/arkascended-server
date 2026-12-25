@@ -14,5 +14,9 @@ type ResolvedRecipe struct {
 
 // ResolveRecipe returns the recipe to build server images from.
 func (s *Service) ResolveRecipe(ctx context.Context, stateDir string) (ResolvedRecipe, error) {
-	return ResolvedRecipe{Recipe: &arkcontainer.Recipe{}, Version: "dev"}, nil
+	recipe, err := arkcontainer.Load(arkcontainer.FS)
+	if err != nil {
+		return ResolvedRecipe{}, err
+	}
+	return ResolvedRecipe{Recipe: recipe, Version: "dev"}, nil
 }

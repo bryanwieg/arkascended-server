@@ -26,7 +26,7 @@ func (s *Service) CheckLocalUpdate(ctx context.Context, stateDir, image string, 
 		return result, nil
 	}
 
-	latestBuildID, err := s.FetchSteamLatestBuildID(ctx, stateDir)
+	latestBuildID, err := s.FetchSteamLatestBuildID(ctx, stateDir, recipe)
 	if err != nil {
 		result.CheckFailed = true
 		result.Message = fmt.Sprintf("steam build id check failed: %v", err)

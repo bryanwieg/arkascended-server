@@ -2,6 +2,7 @@ package host
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -216,5 +217,40 @@ func TestRequireRoot(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "sudo ark-cli fix host-kernel-config") {
 		t.Fatalf("expected sudo hint in error: %v", err)
+	}
+}
+
+// TestNofileConfiguredValue verifies that a systemd host needs the systemd override as well as limits.d.
+func TestNofileConfiguredValue(t *testing.T) {
+	tests := []struct {
+		name            string
+		limits, systemd string
+		hasSystemd      bool
+		want            uint64
+		wantOK          bool
+	}{
+		{"both files", NofileLimitsContent(), NofileSystemdContent(), true, MinNofileHardLimit, true},
+		{"systemd override missing", NofileLimitsContent(), "", true, 0, false},
+		{"limits.d missing", "", NofileSystemdContent(), true, 0, false},
+		{"systemd override too low", NofileLimitsContent(), "[Manager]\nDefaultLimitNOFILE=1024:524288\n", true, 524288, false},
+		{"no systemd", NofileLimitsContent(), "", false, MinNofileHardLimit, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			paths := map[string]string{"limits.conf": tc.limits, "systemd.conf": tc.systemd}
+			for name, content := range paths {
+				if content == "" {
+					continue
+				}
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			val, ok := nofileConfiguredValue(filepath.Join(dir, "limits.conf"), filepath.Join(dir, "systemd.conf"), tc.hasSystemd)
+			if val != tc.want || ok != tc.wantOK {
+				t.Fatalf("got (%d, %v), want (%d, %v)", val, ok, tc.want, tc.wantOK)
+			}
+		})
 	}
 }

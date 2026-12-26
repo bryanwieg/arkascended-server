@@ -947,5 +947,5 @@ No flags. `fix` and `restore` require root.
 | Command | Description |
 |---|---|
 | `check host-kernel-config` | Report `vm.max_map_count`, `net.core.rmem_max`, `net.core.wmem_max`, `fs.file-max` and the nofile hard limit against required minimums. |
-| `fix host-kernel-config` | Save current values to a backup, apply missing settings, persist them (`/etc/sysctl.d/99-ark-server.conf`; nofile via `/etc/security/limits.d/99-ark-server.conf` and `/etc/systemd/system.conf.d/99-ark-server.conf`). |
+| `fix host-kernel-config` | Save current values to a backup, apply missing settings, persist them (`/etc/sysctl.d/99-ark-server.conf`; nofile via `/etc/security/limits.d/99-ark-server.conf` and `/etc/systemd/system.conf.d/99-ark-server.conf`). Containers get a new nofile limit only after a host reboot or a restart of containerd and Docker, which stops every container. |
 | `restore host-kernel-config` | Revert to the values saved by `fix`. |

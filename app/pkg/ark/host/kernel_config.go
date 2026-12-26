@@ -396,21 +396,44 @@ func NofileSystemdContent() string {
 	return sb.String()
 }
 
-// NofileConfiguredValue reads the nofile hard limit from the limits.d persist file.
-// Returns (value, true) if the file exists and its value meets the minimum.
+// NofileConfiguredValue reads the persisted nofile hard limit: the lower of the
+// limits.d file (login sessions) and, on systemd hosts, the systemd override
+// (services, so Docker and its containers).
+// Returns (value, true) if every file that applies exists and meets the minimum.
 func NofileConfiguredValue() (uint64, bool) {
-	data, err := os.ReadFile(NofileLimitsPersistPath)
+	return nofileConfiguredValue(NofileLimitsPersistPath, NofileSystemdPersistPath, hasSystemd())
+}
+
+func nofileConfiguredValue(limitsPath, systemdPath string, systemd bool) (uint64, bool) {
+	val := persistedNofileLimit(limitsPath, "* hard nofile ")
+	if systemd {
+		val = min(val, persistedNofileLimit(systemdPath, "DefaultLimitNOFILE="))
+	}
+	return val, val >= MinNofileHardLimit
+}
+
+// persistedNofileLimit returns the hard limit on the line starting with prefix,
+// or 0 if the file or the line is missing or not a number. A systemd value may
+// be "soft:hard".
+func persistedNofileLimit(path, prefix string) uint64 {
+	data, err := os.ReadFile(path)
 	if err != nil {
-		return 0, false
+		return 0
 	}
 	for line := range strings.SplitSeq(string(data), "\n") {
-		if valStr, ok := strings.CutPrefix(strings.TrimSpace(line), "* hard nofile "); ok {
-			if val, parseErr := strconv.ParseUint(strings.TrimSpace(valStr), 10, 64); parseErr == nil {
-				return val, val >= MinNofileHardLimit
+		if valStr, ok := strings.CutPrefix(strings.TrimSpace(line), prefix); ok {
+			hard := valStr[strings.LastIndex(valStr, ":")+1:]
+			if val, parseErr := strconv.ParseUint(strings.TrimSpace(hard), 10, 64); parseErr == nil {
+				return val
 			}
 		}
 	}
-	return 0, false
+	return 0
+}
+
+func hasSystemd() bool {
+	_, err := os.Stat("/etc/systemd")
+	return err == nil
 }
 
 // ApplyNofilePersistFiles writes limits.d and, if systemd is present, the systemd override.
@@ -422,7 +445,7 @@ func ApplyNofilePersistFiles(deps HostDeps) error {
 		return err
 	}
 	// Systemd override is non-fatal if the directory or write fails.
-	if _, err := os.Stat("/etc/systemd"); err == nil {
+	if hasSystemd() {
 		if mkErr := os.MkdirAll(filepath.Dir(NofileSystemdPersistPath), 0o755); mkErr == nil {
 			if wErr := os.WriteFile(NofileSystemdPersistPath, []byte(NofileSystemdContent()), 0o644); wErr != nil {
 				deps.Logger.Warn("could not write systemd override", "path", NofileSystemdPersistPath, "error", wErr)

@@ -116,7 +116,7 @@ func RunFixHostKernelConfig(d *core.AppDeps, args []string) error {
 		sysctlChanged++
 	}
 
-	// Use the limits.d file to determine nofile status — root's own rlimit is
+	// Use the persisted files to determine nofile status — root's own rlimit is
 	// typically RLIM_INFINITY and would give a false "ok" reading.
 	nofileAfter := fmt.Sprintf("%d", host.MinNofileHardLimit)
 	configuredVal, nofileOK := host.NofileConfiguredValue()
@@ -168,8 +168,7 @@ func RunFixHostKernelConfig(d *core.AppDeps, args []string) error {
 	}
 	if !nofileOK {
 		core.Infoln("Open file limit (nofile) changes require a restart to take effect:")
-		core.Infoln("  Docker daemon: sudo systemctl daemon-reexec")
-		core.Infoln("  Shell session: log out and back in")
+		printNofileRestartSteps()
 	}
 	return nil
 }
@@ -224,7 +223,7 @@ func RunRestoreHostKernelConfig(d *core.AppDeps, args []string) error {
 		rows = append(rows, host.KernelStatusRow{Name: p.Name, Col1: before, Col2: val, Status: "restored"})
 	}
 
-	// Use the limits.d file for "before" — root's rlimit is typically RLIM_INFINITY.
+	// Use the persisted files for "before" — root's rlimit is typically RLIM_INFINITY.
 	configuredVal, _ := host.NofileConfiguredValue()
 	var nofileBefore string
 	if configuredVal > 0 {
@@ -247,7 +246,15 @@ func RunRestoreHostKernelConfig(d *core.AppDeps, args []string) error {
 	host.PrintKernelStatusTable(d.HostDeps.Stdout, "before", "after", rows)
 	core.Infoln("\nSysctl settings restored immediately.")
 	core.Infoln("Open file limit (nofile) restore requires a restart to take effect:")
-	core.Infoln("  Docker daemon: sudo systemctl daemon-reexec")
-	core.Infoln("  Shell session: log out and back in")
+	printNofileRestartSteps()
 	return nil
+}
+
+// printNofileRestartSteps lists what picks up a changed nofile limit. Containers
+// inherit theirs from the running container services, so re-executing systemd
+// alone changes nothing for them.
+func printNofileRestartSteps() {
+	core.Infoln("  Containers: reboot the host, or restart Docker (this stops every container):")
+	core.Infoln("    sudo systemctl daemon-reexec && sudo systemctl restart containerd docker")
+	core.Infoln("  Shell session: log out and back in")
 }

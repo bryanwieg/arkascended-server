@@ -262,7 +262,7 @@ flowchart TD
     C1 --> C2[SnapshotKernelParams]
     C2 --> C3[WriteKernelParamBackup to ~/.config/ark-cli/kernel-params-backup.conf]
     C3 --> C4[sysctl -w for each param below minimum]
-    C4 --> C5[ApplyNofilePersistFiles: limits.d + systemd override, if not set]
+    C4 --> C5[ApplyNofilePersistFiles: limits.d + systemd override, if either is not set]
     C5 --> C6[Write /etc/sysctl.d/99-ark-server.conf]
     C6 --> C7[PatchSysctlConf, AppendSysctlConfToBackup]
     C7 --> C8[Print status table]

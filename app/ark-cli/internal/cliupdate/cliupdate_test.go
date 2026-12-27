@@ -2,6 +2,8 @@ package cliupdate
 
 import (
 	"ark-cli/internal/core"
+	"ark-cli/internal/testutil"
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"io"
@@ -14,7 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"pkg/ark"
+	"pkg/ark/arktest"
 	pkgcliupdate "pkg/ark/cliupdate"
+	"pkg/ark/schedule"
 	"pkg/ark/update"
 )
 
@@ -109,5 +114,85 @@ func TestCheckAtStartKeepsTheBinaryOnAChecksumMismatchAndWaitsBeforeRetrying(t *
 	CheckAtStart(deps, []string{"list", "instances"})
 	if !slices.Equal(requested, []string{}) {
 		t.Fatalf("the next command requested %v, want nothing", requested)
+	}
+}
+
+func TestCheckAtStartKeepsTheBinaryWithoutASavedChoice(t *testing.T) {
+	t.Setenv("ARK_SKIP_UPDATE_CHECK", "")
+	for name, settings := range map[string]string{"no settings file": "", "invalid settings file": "auto_update: [\n"} {
+		dir := t.TempDir()
+		binary := installOldBinary(t, dir)
+		composeFile := filepath.Join(dir, "docker-compose.yaml")
+		t.Setenv("COMPOSE_FILE", composeFile)
+		if settings != "" {
+			stateDir := update.StateDir(composeFile)
+			if err := os.MkdirAll(stateDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(stateDir, "config.yaml"), []byte(settings), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// The download cannot be executed, so installing it by mistake leaves this process running to report it.
+		deps := releaseDeps(dir, "released binary", "released binary", new([]string))
+
+		CheckAtStart(deps, []string{"list", "instances"})
+
+		installed, err := os.ReadFile(binary)
+		if err != nil || string(installed) != oldBinary {
+			t.Fatalf("%s: binary = %q (%v), want it unchanged", name, installed, err)
+		}
+	}
+}
+
+func TestUpdateCLIRecreatesOnlyAnIdlePublishedScheduler(t *testing.T) {
+	dir := t.TempDir()
+	installOldBinary(t, dir)
+	composeFile := filepath.Join(dir, "docker-compose.yaml")
+	if err := os.WriteFile(composeFile, []byte("services: {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	project := testutil.FakeProject(testutil.EmptyServices(ark.SchedulerService))
+	setImage := func(image string) {
+		service := project.Project.Services[ark.SchedulerService]
+		service.Image = image
+		project.Project.Services[ark.SchedulerService] = service
+	}
+	var recreated []string
+	compose := arktest.NewMemoryCompose(project)
+	compose.UpFn = func(_ context.Context, _ string, services []string, _ ark.UpOptions) error {
+		recreated = append(recreated, services...)
+		return nil
+	}
+	deps := releaseDeps(dir, "released binary", "released binary", new([]string))
+	deps.Version, deps.ComposeService, deps.ScheduleService = "0.13.0", compose, schedule.New(dir, nil)
+	deps.Engine = &arktest.MockEngine{PullImageFn: func(context.Context, string) error { return nil }}
+	updateCLI := func() {
+		t.Helper()
+		var err error
+		testutil.CaptureStdout(t, func() { err = RunUpdateCLI(deps, []string{"--compose-file", composeFile}) })
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	setImage("example.org/own-scheduler:1")
+	updateCLI()
+	if !slices.Equal(recreated, nil) {
+		t.Fatalf("another image: recreated %v, want nothing", recreated)
+	}
+	setImage("ghcr.io/bryanwieg/ark-cli:0")
+	release, err := deps.ScheduleService.ForComposeFile(composeFile).AcquireLock("nightly")
+	if err != nil {
+		t.Fatal(err)
+	}
+	updateCLI()
+	if !slices.Equal(recreated, nil) {
+		t.Fatalf("while a schedule runs: recreated %v, want nothing", recreated)
+	}
+	release()
+	updateCLI()
+	if !slices.Equal(recreated, []string{ark.SchedulerService}) {
+		t.Fatalf("idle: recreated %v, want the scheduler", recreated)
 	}
 }

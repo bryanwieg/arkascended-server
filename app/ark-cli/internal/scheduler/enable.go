@@ -26,7 +26,7 @@ func RunEnableScheduler(d *core.AppDeps, args []string) error {
 	composeFileFlag := fs.String("compose-file", "", "Path to docker-compose.yaml (default: ./docker-compose.yaml or COMPOSE_FILE).")
 	healthPort := fs.Int("health-port", HealthContainerPort, "Host port publishing the health endpoint (0 = not published; default: the current one, else 8099).")
 	fs.String("image", "", "Scheduler image to run, not kept for later runs (default: pull "+schedule.ImageRepo+":<major of this ark-cli>; a dev build needs --image).")
-	fs.Bool("auto-update", false, "Save whether ark-cli and the scheduler update themselves (default: leave the project's saved setting as it is).")
+	autoUpdate := fs.Bool("auto-update", false, "Save whether ark-cli and the scheduler update themselves (default: leave the project's saved setting as it is).")
 	if err := core.ParseNoPositionalArgs(fs, args); err != nil {
 		return err
 	}
@@ -55,7 +55,7 @@ func RunEnableScheduler(d *core.AppDeps, args []string) error {
 	if err := writeSchedulerService(d, project, settings); err != nil {
 		return err
 	}
-	if err := saveGivenAutoUpdate(fs, composeFile); err != nil {
+	if err := saveGivenAutoUpdate(fs, composeFile, *autoUpdate); err != nil {
 		return err
 	}
 	return startScheduler(d, composeFile, composeDir, ref, settings.HealthPort)
@@ -69,11 +69,10 @@ func chosenHealthPort(fs *flag.FlagSet, project *ark.ComposeProject, port int) i
 	return publishedHealthPort(project)
 }
 
-func saveGivenAutoUpdate(fs *flag.FlagSet, composeFile string) error {
+func saveGivenAutoUpdate(fs *flag.FlagSet, composeFile string, enabled bool) error {
 	if !flagGiven(fs, "auto-update") {
 		return nil
 	}
-	enabled := fs.Lookup("auto-update").Value.String() == "true"
 	if err := cliupdate.SaveAutoUpdate(update.StateDir(composeFile), enabled); err != nil {
 		return fmt.Errorf("Error: could not save the auto-update setting: %w", err)
 	}

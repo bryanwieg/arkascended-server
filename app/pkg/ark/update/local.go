@@ -8,7 +8,7 @@ import (
 	"pkg/ark"
 )
 
-// CheckLocalUpdate checks a local image for available updates against recipe and the latest Steam build.
+// CheckLocalUpdate reports a failed lookup in the result, not as an error.
 func (s *Service) CheckLocalUpdate(ctx context.Context, stateDir, image string, recipe ResolvedRecipe) (LocalCheckResult, error) {
 	result := LocalCheckResult{Image: image, Recipe: recipe}
 
@@ -88,7 +88,6 @@ func displayRecipeVersion(version string) string {
 	return version
 }
 
-// PlanLocalUpdate maps a local check result to a plan row.
 func PlanLocalUpdate(instance, image string, check LocalCheckResult) PlanRow {
 	row := PlanRow{
 		Instance:       instance,

@@ -19,8 +19,6 @@ import (
 	"pkg/ark/update"
 )
 
-// RunEnableScheduler writes the ark-scheduler service into the compose file (replacing an existing one) and
-// starts it, on the image --image names or else the published one of this ark-cli's major.
 func RunEnableScheduler(d *core.AppDeps, args []string) error {
 	fs := core.NewCommandFlagSet("enable scheduler", []string{"enable scheduler [--health-port <port>] [--image <ref>] [--auto-update=<true|false>]"}, "Add, refresh and start the ark-scheduler service on the published image of this ark-cli's major, or on the one --image names.")
 	composeFileFlag := fs.String("compose-file", "", "Path to docker-compose.yaml (default: ./docker-compose.yaml or COMPOSE_FILE).")
@@ -61,7 +59,6 @@ func RunEnableScheduler(d *core.AppDeps, args []string) error {
 	return startScheduler(d, composeFile, composeDir, ref, settings.HealthPort)
 }
 
-// chosenHealthPort returns port, or the current scheduler's when --health-port was not given.
 func chosenHealthPort(fs *flag.FlagSet, project *ark.ComposeProject, port int) int {
 	if flagGiven(fs, "health-port") || !project.HasScheduler() {
 		return port

@@ -122,7 +122,7 @@ older rule, every service but the scheduler, made `--instance all` and the
 health monitor act on any sidecar.
 
 Why a published image (`ghcr.io/bryanwieg/ark-cli:<major>`) that the scheduler
-updates itself: earlier releases built a local image from the host's binary, and
+can update itself: earlier releases built a local image from the host's binary, and
 every `ark-cli` upgrade needed `enable scheduler` again. A forgotten rerun left an
 old scheduler that rebuilt instances back to its older recipe. A one-off container
 does the recreate, because stopping the scheduler's own container would kill the

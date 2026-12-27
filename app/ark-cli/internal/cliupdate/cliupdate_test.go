@@ -134,7 +134,6 @@ func TestCheckAtStartKeepsTheBinaryWithoutASavedChoice(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		// The download cannot be executed, so installing it by mistake leaves this process running to report it.
 		deps := releaseDeps(dir, "released binary", "released binary", new([]string))
 
 		CheckAtStart(deps, []string{"list", "instances"})

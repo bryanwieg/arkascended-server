@@ -160,7 +160,6 @@ flowchart TD
     D -->|"no"| W[Row: warn, only locally built ark-server images are supported]
     D -->|"yes"| F[CheckLocalUpdate]
     F --> F1[InspectImageVersionInfo: build ID + recipe labels]
-    F1 -->|"image's recipe version is newer"| H
     F1 --> F2{ARK_STEAM_BUILD_ID set?}
     F2 -->|"yes, all digits"| G{build ID or recipe differs?}
     F2 -->|"no"| F3[FetchSteamLatestBuildID: steam-build-id.sh in a SteamCMD container]
@@ -168,8 +167,14 @@ flowchart TD
     F2 -->|"yes, not digits"| FX["Row: warn, steam build id check failed; nothing built"]
     F3 -->|"failed"| FX
     FX --> P0
-    G -->|"no"| H[Row: skip]
-    G -->|"yes, not --check"| K[BuildLocalImage once for all pending; failure recorded as build_failed]
+    G -->|"no, or same build and image's recipe version is newer"| H[Row: skip]
+    G -->|"newer build and image's recipe version is newer"| G1[resolveRecipeVersion: the image's own recipe]
+    G1 -->|"usable, not --check"| K
+    G1 -->|"needs a newer ark-cli"| GB[Row: blocked; exit 1 after the others]
+    G1 -->|"lookup failed"| GW[Row: warn]
+    GB --> P0
+    GW --> P0
+    G -->|"yes, not --check"| K[BuildLocalImage per recipe version, each rolled out before the next build; failure recorded as build_failed]
     K --> P0[Print plan table]
     H --> P0
     W --> P0
@@ -321,7 +326,7 @@ flowchart TD
     B --> B2[schedule.Runner.Run: CatchUp, then each minute Step]
     B2 --> B3[due schedule → RunScheduleOnce, one at a time]
     B --> B10[logcapture.Capture.Run: events, followers, 1 s batches to Store.Append, daily prune]
-    B --> B11[selfUpdater.run: pull the image at start, then hourly]
+    B --> B11[selfUpdater.run: at start, then hourly, pull the image when auto-update is on]
     B11 -->|"newer version, no schedule running"| B12[one-off run scheduler --recreate → Up ark-scheduler]
     B --> B4[health.Monitor.Run: Round at start, then each minute]
     B4 --> B5[LoadProject → per instance: LockHeld? busy : Probe.Check]

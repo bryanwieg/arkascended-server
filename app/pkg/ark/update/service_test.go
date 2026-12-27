@@ -131,7 +131,7 @@ func TestCheckLocalUpdateDetectsRecipeChange(t *testing.T) {
 				t.Fatalf("UpdateAvailable = %v (%s), want %v (%s)", result.UpdateAvailable, result.Message, tc.want, tc.message)
 			}
 
-			// Whatever its recipe ID, an image with a newer recipe is kept, and is never compared with an older recipe.
+			// Whatever its recipe ID, an image with a newer recipe is never rebuilt with an older one.
 			installed = "1.10.0"
 			for latest, want := range map[string]PlanRow{
 				"200": {Action: ActionSkip, Message: "local image is up to date; its recipe 1.10.0 is newer than recipe 1.2.3"},

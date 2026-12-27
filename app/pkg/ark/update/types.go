@@ -2,8 +2,7 @@ package update
 
 import "errors"
 
-// ErrCLITooOld means an instance with a newer ARK build was not updated,
-// because its image's recipe needs a newer ark-cli.
+// ErrCLITooOld means this ark-cli cannot use the recipe that an instance's update needs.
 var ErrCLITooOld = errors.New("ark-cli is too old")
 
 // UpdateAction describes what should happen for a plan row.
@@ -13,8 +12,7 @@ const (
 	ActionUpdate UpdateAction = "update"
 	ActionSkip   UpdateAction = "skip"
 	ActionWarn   UpdateAction = "warn"
-	// ActionBlocked marks an instance that has a newer ARK build but needs a
-	// newer ark-cli to build it.
+	// ActionBlocked marks an instance whose update fails with ErrCLITooOld.
 	ActionBlocked UpdateAction = "blocked"
 )
 
@@ -40,7 +38,7 @@ type LocalCheckResult struct {
 	CheckFailed     bool
 	Message         string
 	Recipe          ResolvedRecipe // builds this update
-	Blocked         bool           // newer ARK build, but the image's recipe needs a newer ark-cli
+	Blocked         bool           // the update fails with ErrCLITooOld
 }
 
 // ImageVersionInfo holds parsed version metadata from an image's labels.

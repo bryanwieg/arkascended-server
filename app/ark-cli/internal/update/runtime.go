@@ -36,13 +36,11 @@ func resolveUpdateTargetServices(project *ark.ComposeProject, target string) ([]
 	return []string{target}, nil
 }
 
-// plannedUpdate switches an instance from one image to another.
 type plannedUpdate struct {
 	*update.PlanRow
 	built update.BuildResult
 }
 
-// summary is "<instance>: <current version> -> <new version> (build <id>)".
 func (u plannedUpdate) summary() string {
 	from := u.CurrentVersion
 	if from == "" {
@@ -149,7 +147,6 @@ func buildRecipeBatch(stateDir string, pending []plannedUpdate) (int, error) {
 	} else {
 		core.Infof("Image %s (ARK %s) already exists; using it.\n", built.Image, built.Version)
 	}
-	// The ARK version is only known from the built image's labels.
 	for i := range batch {
 		batch[i].TargetVersion = built.Version
 		batch[i].built = built
@@ -290,7 +287,6 @@ func rolloutUpdatedInstances(composeFile string, pending []plannedUpdate, count 
 func rolloutInstance(composeFile string, u plannedUpdate, steps update.RolloutSteps) (update.UpdateAttempt, error) {
 	d := core.CurrentAppDeps()
 	var attempt update.UpdateAttempt
-	// The rollout's backup and restore also run inside this lock.
 	err := compose.WithInstanceLocks(d, composeFile, []string{u.Instance}, func() error {
 		if err := compose.SetStopReason(d, composeFile, u.Instance, "updating to "+runtime.FallbackDash(u.TargetVersion)); err != nil {
 			core.Warnf("Warning: %s: could not pass the update reason to its player warnings: %v\n", u.Instance, err)

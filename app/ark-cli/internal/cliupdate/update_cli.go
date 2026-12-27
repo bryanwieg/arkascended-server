@@ -1,7 +1,9 @@
 package cliupdate
 
 import (
+	"ark-cli/internal/compose"
 	"ark-cli/internal/core"
+	"ark-cli/internal/scheduler"
 	"fmt"
 	"regexp"
 
@@ -13,10 +15,11 @@ var shellSpecialPattern = regexp.MustCompile(`[^\w/.,:=@%+-]`)
 func RunUpdateCLI(d *core.AppDeps, args []string) error {
 	fs := core.NewCommandFlagSet(
 		"update cli",
-		[]string{"update cli [--check]"},
-		"Install the newest ark-cli release of the current major version, or print the sudo command that installs it when ark-cli cannot replace its own binary.",
+		[]string{"update cli [--check] [--compose-file <path>]"},
+		"Install the newest ark-cli release of the current major version, or print the sudo command that installs it when ark-cli cannot replace its own binary. Then move the project's scheduler to the newest published image of that major.",
 	)
 	checkOnly := fs.Bool("check", false, "Only report the current, newest in major and newest overall versions.")
+	composeFileFlag := fs.String("compose-file", "", "Path to docker-compose.yaml (default: ./docker-compose.yaml or COMPOSE_FILE).")
 	if err := core.ParseNoPositionalArgs(fs, args); err != nil {
 		return err
 	}
@@ -35,7 +38,7 @@ func RunUpdateCLI(d *core.AppDeps, args []string) error {
 	if newMajor {
 		core.Infof("ark-cli %s is a new major version, which update cli does not install: %s\n", status.Newest, status.NewestURL)
 	}
-	return nil
+	return scheduler.UpdateToNewestImage(d, compose.ResolveComposeFile(*composeFileFlag))
 }
 
 func printVersions(status pkgcliupdate.Status, newMajor bool) {

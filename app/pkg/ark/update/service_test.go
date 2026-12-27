@@ -131,14 +131,18 @@ func TestCheckLocalUpdateDetectsRecipeChange(t *testing.T) {
 				t.Fatalf("UpdateAvailable = %v (%s), want %v (%s)", result.UpdateAvailable, result.Message, tc.want, tc.message)
 			}
 
-			// Whatever its recipe ID, an image with a newer recipe is kept, even when Steam has a newer build.
+			// Whatever its recipe ID, an image with a newer recipe is kept, and is never compared with an older recipe.
 			installed = "1.10.0"
-			t.Setenv(SteamBuildIDEnv, "201")
-			kept, err := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:200", testRecipe)
-			row := PlanLocalUpdate("asa1", "ark-server:200", kept)
-			if err != nil || row.Action != ActionSkip ||
-				row.Message != "local image is current: its recipe 1.10.0 is newer than recipe 1.2.3; update ark-cli" {
-				t.Fatalf("row %+v, err %v; want a skip that names both recipe versions", row, err)
+			for latest, want := range map[string]PlanRow{
+				"200": {Action: ActionSkip, Message: "local image is up to date; its recipe 1.10.0 is newer than recipe 1.2.3"},
+				"201": {Action: ActionWarn, Message: "image recipe lookup failed: recipe 1.10.0: could not pull"},
+			} {
+				t.Setenv(SteamBuildIDEnv, latest)
+				kept, err := s.CheckLocalUpdate(context.Background(), t.TempDir(), "ark-server:200", testRecipe)
+				row := PlanLocalUpdate("asa1", "ark-server:200", kept)
+				if err != nil || row.Action != want.Action || !strings.HasPrefix(row.Message, want.Message) || row.Recipe != testRecipe {
+					t.Fatalf("Steam build %s: row %+v, err %v; want %s with %q", latest, row, err, want.Action, want.Message)
+				}
 			}
 		})
 	}

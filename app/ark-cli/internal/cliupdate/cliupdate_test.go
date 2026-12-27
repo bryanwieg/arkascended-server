@@ -158,10 +158,10 @@ func TestUpdateCLIRecreatesOnlyAnIdlePublishedScheduler(t *testing.T) {
 		service.Image = image
 		project.Project.Services[ark.SchedulerService] = service
 	}
-	var recreated []string
+	var upCalls []string // each as "<compose file>: <services>"
 	compose := arktest.NewMemoryCompose(project)
-	compose.UpFn = func(_ context.Context, _ string, services []string, _ ark.UpOptions) error {
-		recreated = append(recreated, services...)
+	compose.UpFn = func(_ context.Context, file string, services []string, _ ark.UpOptions) error {
+		upCalls = append(upCalls, file+": "+strings.Join(services, " "))
 		return nil
 	}
 	deps := releaseDeps(dir, "released binary", "released binary", new([]string))
@@ -178,8 +178,8 @@ func TestUpdateCLIRecreatesOnlyAnIdlePublishedScheduler(t *testing.T) {
 
 	setImage("example.org/own-scheduler:1")
 	updateCLI()
-	if !slices.Equal(recreated, nil) {
-		t.Fatalf("another image: recreated %v, want nothing", recreated)
+	if !slices.Equal(upCalls, []string{}) {
+		t.Fatalf("another image: Up calls %q, want none", upCalls)
 	}
 	setImage("ghcr.io/bryanwieg/ark-cli:0")
 	release, err := deps.ScheduleService.ForComposeFile(composeFile).AcquireLock("nightly")
@@ -187,12 +187,12 @@ func TestUpdateCLIRecreatesOnlyAnIdlePublishedScheduler(t *testing.T) {
 		t.Fatal(err)
 	}
 	updateCLI()
-	if !slices.Equal(recreated, nil) {
-		t.Fatalf("while a schedule runs: recreated %v, want nothing", recreated)
+	if !slices.Equal(upCalls, []string{}) {
+		t.Fatalf("while a schedule runs: Up calls %q, want none", upCalls)
 	}
 	release()
 	updateCLI()
-	if !slices.Equal(recreated, []string{ark.SchedulerService}) {
-		t.Fatalf("idle: recreated %v, want the scheduler", recreated)
+	if !slices.Equal(upCalls, []string{composeFile + ": " + ark.SchedulerService}) {
+		t.Fatalf("idle: Up calls %q, want one for the scheduler alone", upCalls)
 	}
 }

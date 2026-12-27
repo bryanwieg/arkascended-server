@@ -23,7 +23,7 @@ updates.
 
 Download `ark-cli-<version>-linux-amd64` (and its `.sha256`) from
 [releases](https://github.com/bryanwieg/arkascended-server/releases), rename
-it to `ark-cli` and put it on your `PATH`. `ark-cli` then
+it to `ark-cli` and put it on your `PATH`. After [`ark-cli enable auto-update`](docs/user/reference/cli-commands.md#enable--disable-auto-update) in a project, it
 [updates itself](docs/user/reference/cli-commands.md#update-cli) within its major version.
 
 Or build from source (Go version in `go.work`):

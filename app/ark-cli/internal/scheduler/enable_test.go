@@ -21,7 +21,8 @@ import (
 
 	"pkg/ark"
 	"pkg/ark/arktest"
-	"pkg/ark/runtime"
+	"pkg/ark/cliupdate"
+	"pkg/ark/update"
 )
 
 const instanceCompose = `# my ark servers
@@ -201,7 +202,7 @@ func TestEnableSchedulerInsertsServiceAndIsIdempotent(t *testing.T) {
 
 func TestEnableSchedulerKeepsPublishedHealthPort(t *testing.T) {
 	f := newEnableFixture(t)
-	if err := f.run(t, RunEnableScheduler, "--image", "ark-scheduler:test", "--health-port", "9000", "--auto-update=false"); err != nil {
+	if err := f.run(t, RunEnableScheduler, "--image", "ark-scheduler:test", "--health-port", "9000", "--auto-update=true"); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.run(t, RunEnableScheduler); err != nil {
@@ -222,18 +223,20 @@ func TestEnableSchedulerKeepsPublishedHealthPort(t *testing.T) {
 	if got := publishedHealthPort(f.loaded(t)); got != 0 {
 		t.Fatalf("health port = %d, want 0 (unpublished stays unpublished)", got)
 	}
-	autoUpdate := func() string {
-		return runtime.ServiceEnvValue(f.loaded(t).Project.Services[ark.SchedulerService], "ARK_SCHEDULER_AUTO_UPDATE")
+	requireAutoUpdate := func(want bool) {
+		t.Helper()
+		if got, err := cliupdate.LoadAutoUpdate(update.StateDir(f.file)); err != nil || got != want {
+			t.Fatalf("saved auto-update = %v, %v, want %v", got, err, want)
+		}
+		if text := f.text(t); strings.Contains(text, "ARK_SCHEDULER_AUTO_UPDATE") {
+			t.Fatalf("the service holds the auto-update choice:\n%s", text)
+		}
 	}
-	if got := autoUpdate(); got != "false" {
-		t.Fatalf("ARK_SCHEDULER_AUTO_UPDATE = %q, want false (the opt-out is kept)", got)
-	}
-	if err := f.run(t, RunEnableScheduler, "--auto-update=true"); err != nil {
+	requireAutoUpdate(true) // kept by the runs without --auto-update
+	if err := f.run(t, RunEnableScheduler, "--auto-update=false"); err != nil {
 		t.Fatal(err)
 	}
-	if got := autoUpdate(); got != "" {
-		t.Fatalf("ARK_SCHEDULER_AUTO_UPDATE = %q, want no entry", got)
-	}
+	requireAutoUpdate(false)
 }
 
 func TestEnableSchedulerFailsBeforeAnyChange(t *testing.T) {

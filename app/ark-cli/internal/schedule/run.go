@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"pkg/ark/schedule"
+	arkupdate "pkg/ark/update"
 )
 
 func runBackupFromSchedule(d *core.AppDeps, name string, args []string) error {
@@ -105,7 +106,7 @@ func runSchedule(d *core.AppDeps, composeFile string, s schedule.BackupSchedule,
 		return "", err
 	}
 	// Targets run one after another in name order; a failure does not stop the remaining ones,
-	// except for update, where the first failure or rollback ends the run.
+	// except for update, where the first failure or rollback ends the run unless ark-cli is too old for it.
 	var errs []error
 	ran := 0
 	for i, service := range services {
@@ -116,7 +117,7 @@ func runSchedule(d *core.AppDeps, composeFile string, s schedule.BackupSchedule,
 		ran++
 		if err := runActionOn(d, s, composeFile, service, logLine, logWarn); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", service, err))
-			if s.Type == schedule.TypeUpdate {
+			if s.Type == schedule.TypeUpdate && !errors.Is(err, arkupdate.ErrCLITooOld) {
 				if rest := services[i+1:]; len(rest) > 0 {
 					logWarn(fmt.Sprintf("Warning: skipped update of %s after %s failed", strings.Join(rest, ", "), service))
 				}

@@ -2,6 +2,7 @@ package schedule
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -84,21 +85,18 @@ func (s *Service) LoadRunState(name string) (RunState, bool) {
 	return state, true
 }
 
-// AcquireLock takes the kernel lock for the named schedule without waiting.
-// The release function unlocks it; the lock file stays.
+// AcquireLock takes the kernel lock for the named schedule without waiting; a held lock's error wraps
+// filelock.ErrHeld. The release function unlocks it; the lock file stays.
 func (s *Service) AcquireLock(name string) (func(), error) {
 	path := s.LockPath(name)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	release, held, err := filelock.TryLock(path)
-	if err != nil {
-		return nil, err
+	release, err := filelock.Acquire(path, 0, 0)
+	if errors.Is(err, filelock.ErrHeld) {
+		return nil, fmt.Errorf("Error: schedule %w: %s", filelock.ErrHeld, name)
 	}
-	if held {
-		return nil, fmt.Errorf("Error: schedule lock held: %s", name)
-	}
-	return release, nil
+	return release, err
 }
 
 // LockHeld reports whether the named schedule is running; an error counts as not held.

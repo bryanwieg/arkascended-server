@@ -215,7 +215,7 @@ Packages and the commands they register (`app/ark-cli/internal/cmd/registry_entr
 | Package | Commands | Key seams |
 |---|---|---|
 | `backup/` | `create backup`, `validate backup`, `prune backups`, `restore backup` | `BackupService` fields (`DiskUsage`), `MockCompose.LoadProjectFn`/`RunningServicesFn`/`RunOneOffFn`, `MockCommandRunner.RunFn`, `ARK_BACKUP_DIR` |
-| `cliupdate/` | `update cli` | `AppDeps.CLIUpdate` with its own `HTTPClient`, `CacheDir`, `BinaryPath` and `Now` |
+| `cliupdate/` | `update cli`, `enable`/`disable auto-update` | `AppDeps.CLIUpdate` with its own `HTTPClient`, `CacheDir`, `BinaryPath` and `Now` |
 | `compose/` | `start`, `stop`, `restart`, `save`, `logs instance` | Own `withPatchedAppDeps` and helper copies (`testutil` imports `compose`, so importing it back is a cycle); `MockCompose.LoadProjectFn`, `MockEngine.ImageTagsFn`/`ImageLabelsFn` |
 | `create/` | `create instance` | Settings validation; filesystem fixtures |
 | `health/` | `check instance`, `wait instance`, `validate compose` | `MockHealthChecker.IsReadyFn`/`WaitFor*Fn` |

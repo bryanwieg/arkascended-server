@@ -4,13 +4,13 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
-	"os"
 	"sync/atomic"
 	"time"
 
 	"ark-cli/internal/core"
 
 	"pkg/ark"
+	"pkg/ark/cliupdate"
 	"pkg/ark/health"
 	"pkg/ark/schedule"
 	"pkg/ark/update"
@@ -33,7 +33,7 @@ type selfUpdater struct {
 
 func (u *selfUpdater) run(ctx context.Context) {
 	own, err := ark.ParseVersion(u.d.Version)
-	if err != nil || os.Getenv("ARK_SCHEDULER_AUTO_UPDATE") == "false" {
+	if err != nil {
 		return
 	}
 	ticker := time.NewTicker(selfUpdateInterval)
@@ -48,6 +48,14 @@ func (u *selfUpdater) run(ctx context.Context) {
 }
 
 func (u *selfUpdater) check(ctx context.Context, own ark.Version) {
+	autoUpdate, err := cliupdate.LoadAutoUpdate(update.StateDir(u.composeFile))
+	if err != nil {
+		core.Warnf("Warning: auto-update is off: %v\n", err)
+	}
+	if !autoUpdate {
+		u.last.Store(nil)
+		return
+	}
 	pulled := health.SelfUpdate{Image: schedule.ImageRef(own)}
 	project, err := u.d.ComposeService.LoadProject(ctx, u.composeFile)
 	if err != nil {

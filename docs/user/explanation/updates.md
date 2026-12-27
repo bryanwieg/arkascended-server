@@ -41,7 +41,9 @@ are usually much shorter. An image that already exists is reused. Host, disk and
 with Steam's current public build, and its `io.ark.recipe` label with the
 pulled recipe. Either difference is an update. Images built before recipe labels
 existed count as a recipe change once. An image built from a newer recipe than
-the pulled one is kept; the table then says to update `ark-cli`.
+the pulled one is updated only for a new ARK build, with its own recipe. When that
+recipe needs a newer `ark-cli`, the row is `blocked`: run `ark-cli update cli`, or
+install the new major version by hand if the recipe is of one.
 
 1. `--check` only prints the comparison table. Its `target` column shows
    Steam's build (`build <id>`): the ARK version is only known from the built
@@ -51,16 +53,16 @@ the pulled one is kept; the table then says to update `ark-cli`.
    `<instance>: <current version> -> <new version> (build <id>)`, and
    leaves compose unchanged. It prints
    `Built ark-server:<id>. Switch with: ark-cli update instance --instance <name> --rollout`.
-3. With `--rollout`, for each instance in name order: stop (the stop saves the
+3. With `--rollout`, for each recipe version, then each instance in name order: stop (the stop saves the
    world), create a `pre-update` backup, switch compose to the new tag, then
    start and wait until ready. Players online get a countdown
    (`SHUTDOWN_WARNING_MINUTES`, default 5) naming the update (`updating to 98.9`); see
    [Configuration](../reference/configuration.md). Each step prints one line
    (`asa1: stopping …`, `asa1: backup saved to …`, `asa1: ready`), without `-v`.
 
-The image is built before any instance is touched, so a failed build changes
-nothing. Its error names the cause in one line and ends with
-`no instances were changed`, e.g.
+Each image is built before the instances that need it are touched, so a failed build
+leaves those unchanged. Its error names the cause in one line and, when no instance
+was switched yet, ends with `no instances were changed`, e.g.
 `Error: server files build failed: SteamCMD download failed: state is 0x6; no instances were changed`.
 
 ## Automatic rollback
@@ -90,7 +92,7 @@ An `update` schedule (see [Schedule updates](../how-to/schedule-backups.md#sched
 runs `update instance --rollout` inside the scheduler container, for running
 targets only: stopped ones are skipped, and a run with every target stopped
 records `skipped` and builds nothing. The first failure or rollback ends the
-run. The scheduler posts to `ARK_UPDATE_WEBHOOK_URL` when `enable scheduler`
+run, except for an instance that is `blocked`. The scheduler posts to `ARK_UPDATE_WEBHOOK_URL` when `enable scheduler`
 was run with it set; its alerts name the scheduler container, not the host.
 
 ## Old images are removed

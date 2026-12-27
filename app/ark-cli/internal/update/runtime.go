@@ -36,94 +36,148 @@ func resolveUpdateTargetServices(project *ark.ComposeProject, target string) ([]
 	return []string{target}, nil
 }
 
-// plannedUpdate switches an instance from one image to another.
 type plannedUpdate struct {
-	Instance, From, To string
-	FromVersion        string // ARK version of From; empty when its label is missing
-	ToVersion, BuildID string // filled in once the image is built
+	*update.PlanRow
+	built update.BuildResult
 }
 
-// summary is "<instance>: <current version> -> <new version> (build <id>)".
 func (u plannedUpdate) summary() string {
-	from := u.FromVersion
+	from := u.CurrentVersion
 	if from == "" {
-		from = u.From
+		from = u.CurrentImage
 	}
-	return fmt.Sprintf("%s: %s -> %s (build %s)", u.Instance, from, runtime.FallbackDash(u.ToVersion), u.BuildID)
+	return fmt.Sprintf("%s: %s -> %s (build %s)", u.Instance, from, runtime.FallbackDash(u.TargetVersion), u.built.BuildID)
 }
 
-// planAndApplyImageUpdates checks each service against Steam and, unless
-// req.CheckOnly, builds the new image once for every service that needs it.
-func planAndApplyImageUpdates(
-	project *types.Project,
-	services []string,
-	composeFile string,
-	req UpdateCommandRequest,
-	recipe update.ResolvedRecipe,
-) ([]update.PlanRow, []plannedUpdate, error) {
-	rows := make([]update.PlanRow, 0, len(services))
-	pending := []plannedUpdate{} // To is filled in once the image is built
-	localChecks := map[string]update.LocalCheckResult{}
-
+func planImageUpdates(composeFile, target string) ([]update.PlanRow, update.ResolvedRecipe, error) {
 	d := core.CurrentAppDeps()
-	ctx := core.CurrentAppDeps().Context()
+	project, err := d.ComposeService.LoadProject(d.Context(), composeFile)
+	if err != nil {
+		return nil, update.ResolvedRecipe{}, err
+	}
+	services, err := resolveUpdateTargetServices(project, target)
+	if err != nil {
+		return nil, update.ResolvedRecipe{}, err
+	}
 	stateDir := update.StateDir(composeFile)
+	recipe, err := d.UpdateService.ResolveRecipe(d.Context(), stateDir)
+	if err != nil {
+		return nil, update.ResolvedRecipe{}, err
+	}
 
+	rows := make([]update.PlanRow, 0, len(services))
+	localChecks := map[string]update.LocalCheckResult{}
 	for _, serviceName := range services {
-		svc := project.Services[serviceName]
-		row, err := planImageUpdateForService(stateDir, recipe, serviceName, svc, localChecks)
+		row, err := planImageUpdateForService(stateDir, recipe, serviceName, project.Project.Services[serviceName], localChecks)
 		if err != nil {
-			return nil, nil, err
+			return nil, update.ResolvedRecipe{}, err
 		}
 		rows = append(rows, row)
-		if !req.CheckOnly && row.Action == update.ActionUpdate {
-			pending = append(pending, plannedUpdate{
-				Instance: serviceName, From: svc.Image, FromVersion: row.CurrentVersion, BuildID: row.TargetBuildID,
-			})
+	}
+	return rows, recipe, nil
+}
+
+func pendingImageUpdates(rows []update.PlanRow) []plannedUpdate {
+	var pending []plannedUpdate
+	for i := range rows {
+		if rows[i].Action == update.ActionUpdate {
+			pending = append(pending, plannedUpdate{PlanRow: &rows[i]})
 		}
 	}
-	if len(pending) == 0 {
-		return rows, nil, nil
-	}
+	sort.SliceStable(pending, func(i, j int) bool { return pending[i].Recipe.Version < pending[j].Recipe.Version })
+	return pending
+}
 
-	names := make([]string, len(pending))
-	for i, u := range pending {
-		names[i] = u.Instance
+// applyImageUpdates reports whether the caller should clean up images, including
+// after a failure once a batch has been built.
+// Roll out each batch before building the next because starts remove unused images.
+func applyImageUpdates(composeFile string, rows []update.PlanRow, rollout bool) (bool, error) {
+	pending := pendingImageUpdates(rows)
+	stateDir := update.StateDir(composeFile)
+	processed := 0
+	for len(pending) > 0 {
+		count, err := buildRecipeBatch(stateDir, pending)
+		if err != nil {
+			if !rollout || processed == 0 {
+				err = fmt.Errorf("%w; no instances were changed", err)
+			}
+			return processed > 0, err
+		}
+		if processed == 0 {
+			printImageUpdateTable(rows)
+		}
+		printBuiltUpdates(pending[:count], rollout)
+		if rollout {
+			if err := rolloutUpdatedInstances(composeFile, pending, count); err != nil {
+				return true, err
+			}
+		}
+		processed += count
+		pending = pending[count:]
 	}
+	if processed == 0 {
+		printImageUpdateTable(rows)
+		if rollout {
+			core.Infof("No instances require restart.\n")
+		}
+	} else if rollout {
+		core.Infof("Rolling update complete for %d instance(s).\n", processed)
+	}
+	return true, nil
+}
+
+func buildRecipeBatch(stateDir string, pending []plannedUpdate) (int, error) {
+	count := 1
+	for count < len(pending) && pending[count].Recipe.Version == pending[0].Recipe.Version {
+		count++
+	}
+	batch := pending[:count]
 	core.Infof("Steam has ARK build %s; %s need(s) a new image.\n",
-		pending[0].BuildID, strings.Join(names, ", "))
-	built, err := d.UpdateService.BuildLocalImage(ctx, stateDir, recipe)
+		batch[0].TargetBuildID, updateInstanceNames(batch))
+	d := core.CurrentAppDeps()
+	built, err := d.UpdateService.BuildLocalImage(d.Context(), stateDir, batch[0].Recipe)
 	if err != nil {
-		for _, u := range pending {
+		for _, u := range batch {
 			recordBuildFailure(stateDir, u, err)
 		}
-		return nil, nil, fmt.Errorf("%w; no instances were changed", err)
+		return 0, err
 	}
 	if built.Built {
 		core.Infof("Built %s (ARK %s).\n", built.Image, built.Version)
 	} else {
 		core.Infof("Image %s (ARK %s) already exists; using it.\n", built.Image, built.Version)
 	}
-	// The ARK version is only known from the built image's labels.
-	for i := range rows {
-		if rows[i].Action == update.ActionUpdate {
-			rows[i].TargetVersion = built.Version
+	for i := range batch {
+		batch[i].TargetVersion = built.Version
+		batch[i].built = built
+	}
+	return count, nil
+}
+
+func printBuiltUpdates(batch []plannedUpdate, rollout bool) {
+	for _, u := range batch {
+		core.Infof("%s\n", u.summary())
+	}
+	if !rollout {
+		for _, u := range batch {
+			core.Infof("Built %s. Switch with: ark-cli update instance --instance %s --rollout\n", u.built.Image, u.Instance)
 		}
 	}
-	updates := make([]plannedUpdate, len(pending))
-	for i, u := range pending {
-		u.To, u.ToVersion, u.BuildID = built.Image, built.Version, built.BuildID
-		updates[i] = u
+}
+
+func updateInstanceNames(updates []plannedUpdate) string {
+	names := make([]string, len(updates))
+	for i, u := range updates {
+		names[i] = u.Instance
 	}
-	sort.Slice(updates, func(i, j int) bool { return updates[i].Instance < updates[j].Instance })
-	return rows, updates, nil
+	return strings.Join(names, ", ")
 }
 
 // recordBuildFailure records a failed image build as the instance's last attempt;
 // a state error only warns, the build error is what the command reports.
 func recordBuildFailure(stateDir string, u plannedUpdate, buildErr error) {
 	attempt := update.UpdateAttempt{
-		Time: time.Now().UTC(), From: u.From, Result: update.ResultBuildFailed, Message: buildErr.Error(),
+		Time: time.Now().UTC(), From: u.CurrentImage, Result: update.ResultBuildFailed, Message: buildErr.Error(),
 	}
 	st, err := update.LoadState(stateDir, u.Instance)
 	if err == nil {
@@ -201,58 +255,49 @@ func printImageUpdateTable(rows []update.PlanRow) {
 		}
 		target := runtime.FallbackDash(row.TargetVersion)
 		if target == "-" && row.TargetBuildID != "" {
-			target = "build " + row.TargetBuildID // --check: the version is unknown until the image is built
+			target = "build " + row.TargetBuildID
 		}
 		core.Infof("%s | %s | %s | %s | %s\n", row.Instance, current, target, row.Action, runtime.FallbackDash(row.Message))
 	}
 }
 
-// rolloutUpdatedInstances switches each instance to its new image in order, rolling
-// back on failure (update.Rollout). The first rollback stops the run: a build that
-// broke one instance would break the rest.
-func rolloutUpdatedInstances(composeFile string, updates []plannedUpdate) error {
-	if len(updates) == 0 {
-		core.Infof("No instances require restart.\n")
-		return nil
-	}
-	d := core.CurrentAppDeps()
-	steps := loggedSteps(newRolloutSteps(d, composeFile))
-	stateDir := update.StateDir(composeFile)
-	for i, u := range updates {
+func rolloutUpdatedInstances(composeFile string, pending []plannedUpdate, count int) error {
+	steps := loggedSteps(newRolloutSteps(core.CurrentAppDeps(), composeFile))
+	for i, u := range pending[:count] {
 		core.Infof("Updating %s\n", u.summary())
-		var attempt update.UpdateAttempt
-		// The rollout's own backup and restore run inside this lock (LockHeld in newRolloutSteps).
-		err := compose.WithInstanceLocks(d, composeFile, []string{u.Instance}, func() error {
-			if err := compose.SetStopReason(d, composeFile, u.Instance, "updating to "+runtime.FallbackDash(u.ToVersion)); err != nil {
-				core.Warnf("Warning: %s: could not pass the update reason to its player warnings: %v\n", u.Instance, err)
-			}
-			var rolloutErr error
-			attempt, rolloutErr = update.Rollout(d.Context(), update.RolloutRequest{
-				StateDir: stateDir, Instance: u.Instance, From: u.From, To: u.To,
-			}, steps)
-			return rolloutErr
-		})
+		attempt, err := rolloutInstance(composeFile, u, steps)
 		if attempt.Result == update.ResultRolledBack || attempt.Result == update.ResultRollbackFailed {
 			alertFailure(u.Instance, attempt)
 		}
 		if errors.Is(err, update.ErrRolledBack) {
-			core.Warnf("Update of %s to %s failed; rolled back to %s: %s\n", u.Instance, u.To, u.From, attempt.Message)
-			if rest := updates[i+1:]; len(rest) > 0 {
-				names := make([]string, len(rest))
-				for j, r := range rest {
-					names[j] = r.Instance
-				}
-				core.Warnf("Skipped remaining instances: %s\n", strings.Join(names, ", "))
+			core.Warnf("Update of %s to %s failed; rolled back to %s: %s\n", u.Instance, u.built.Image, u.CurrentImage, attempt.Message)
+			if rest := pending[i+1:]; len(rest) > 0 {
+				core.Warnf("Skipped remaining instances: %s\n", updateInstanceNames(rest))
 			}
 			return fmt.Errorf("Error: update of %s rolled back", u.Instance)
 		}
 		if err != nil {
 			return err
 		}
-		core.Infof("%s: updated to %s (%s).\n", u.Instance, runtime.FallbackDash(u.ToVersion), u.To)
+		core.Infof("%s: updated to %s (%s).\n", u.Instance, runtime.FallbackDash(u.TargetVersion), u.built.Image)
 	}
-	core.Infof("Rolling update complete for %d instance(s).\n", len(updates))
 	return nil
+}
+
+func rolloutInstance(composeFile string, u plannedUpdate, steps update.RolloutSteps) (update.UpdateAttempt, error) {
+	d := core.CurrentAppDeps()
+	var attempt update.UpdateAttempt
+	err := compose.WithInstanceLocks(d, composeFile, []string{u.Instance}, func() error {
+		if err := compose.SetStopReason(d, composeFile, u.Instance, "updating to "+runtime.FallbackDash(u.TargetVersion)); err != nil {
+			core.Warnf("Warning: %s: could not pass the update reason to its player warnings: %v\n", u.Instance, err)
+		}
+		var rolloutErr error
+		attempt, rolloutErr = update.Rollout(d.Context(), update.RolloutRequest{
+			StateDir: update.StateDir(composeFile), Instance: u.Instance, From: u.CurrentImage, To: u.built.Image,
+		}, steps)
+		return rolloutErr
+	})
+	return attempt, err
 }
 
 // loggedSteps prints each rollout step in plain language, including the steps of a rollback.
@@ -310,7 +355,7 @@ var newRolloutSteps = func(d *core.AppDeps, composeFile string) update.RolloutSt
 				PID:               os.Getpid(),
 				BackupWaitTimeout: 10 * time.Minute,
 				Retention:         backup.NewRetentionPolicy(20, 7, 5),
-				LockHeld:          true, // rolloutUpdatedInstances holds the instance lock
+				LockHeld:          true, // rolloutInstance holds the instance lock
 			}, instance)
 			if err != nil {
 				return "", err
@@ -337,7 +382,7 @@ var newRolloutSteps = func(d *core.AppDeps, composeFile string) update.RolloutSt
 		Restore: func(ctx context.Context, instance, archive string) error {
 			_, err := d.BackupService.Restore(ctx, backup.RestoreRequest{
 				ComposeFile: composeFile, Service: instance, ArchivePath: archive, BackupRoot: backupRoot,
-				LockHeld: true, // rolloutUpdatedInstances holds the instance lock
+				LockHeld: true, // rolloutInstance holds the instance lock
 			})
 			return err
 		},

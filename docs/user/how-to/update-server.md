@@ -10,7 +10,7 @@ ark-cli update instance --instance my-server             # build the new image; 
 ark-cli update instance --instance my-server --rollout   # build if needed, then switch
 ```
 
-`--rollout` and `--restart` are the same flag. Per instance, in name order:
+`--rollout` and `--restart` are the same flag. Per instance:
 stop (saves), `pre-update` backup, switch image, start, wait for ready. On
 failure the instance is rolled back and restored, the remaining instances are
 skipped, and the exit code is 1.

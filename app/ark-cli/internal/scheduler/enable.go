@@ -12,19 +12,19 @@ import (
 	"ark-cli/internal/core"
 
 	"pkg/ark"
+	"pkg/ark/cliupdate"
 	"pkg/ark/lifecycle"
 	"pkg/ark/runtime"
 	"pkg/ark/schedule"
+	"pkg/ark/update"
 )
 
-// RunEnableScheduler writes the ark-scheduler service into the compose file (replacing an existing one) and
-// starts it, on the image --image names or else the published one of this ark-cli's major.
 func RunEnableScheduler(d *core.AppDeps, args []string) error {
 	fs := core.NewCommandFlagSet("enable scheduler", []string{"enable scheduler [--health-port <port>] [--image <ref>] [--auto-update=<true|false>]"}, "Add, refresh and start the ark-scheduler service on the published image of this ark-cli's major, or on the one --image names.")
 	composeFileFlag := fs.String("compose-file", "", "Path to docker-compose.yaml (default: ./docker-compose.yaml or COMPOSE_FILE).")
 	healthPort := fs.Int("health-port", HealthContainerPort, "Host port publishing the health endpoint (0 = not published; default: the current one, else 8099).")
 	fs.String("image", "", "Scheduler image to run, not kept for later runs (default: pull "+schedule.ImageRepo+":<major of this ark-cli>; a dev build needs --image).")
-	fs.Bool("auto-update", true, "Let the scheduler update itself; false turns self-update off. The choice is kept for later runs (default: the current one, else true).")
+	autoUpdate := fs.Bool("auto-update", false, "Save whether ark-cli and the scheduler update themselves (default: leave the project's saved setting as it is).")
 	if err := core.ParseNoPositionalArgs(fs, args); err != nil {
 		return err
 	}
@@ -32,9 +32,6 @@ func RunEnableScheduler(d *core.AppDeps, args []string) error {
 		return errors.New("Error: --health-port must be between 0 and 65535")
 	}
 	composeFile := compose.ResolveComposeFile(*composeFileFlag)
-	if err := compose.RequireComposeFile(composeFile); err != nil {
-		return err
-	}
 	composeDir, err := schedulerComposeDir(composeFile)
 	if err != nil {
 		return err
@@ -52,27 +49,31 @@ func RunEnableScheduler(d *core.AppDeps, args []string) error {
 		return err
 	}
 	settings.Image = ref
-	settings.HealthPort = *healthPort
-	settings = keepStoredChoices(settings, fs, project)
+	settings.HealthPort = chosenHealthPort(fs, project, *healthPort)
 	if err := writeSchedulerService(d, project, settings); err != nil {
+		return err
+	}
+	if err := saveGivenAutoUpdate(fs, composeFile, *autoUpdate); err != nil {
 		return err
 	}
 	return startScheduler(d, composeFile, composeDir, ref, settings.HealthPort)
 }
 
-func keepStoredChoices(s ServiceSettings, fs *flag.FlagSet, project *ark.ComposeProject) ServiceSettings {
-	s.NoAutoUpdate = fs.Lookup("auto-update").Value.String() == "false"
-	if !project.HasScheduler() {
-		return s
+func chosenHealthPort(fs *flag.FlagSet, project *ark.ComposeProject, port int) int {
+	if flagGiven(fs, "health-port") || !project.HasScheduler() {
+		return port
 	}
-	if !flagGiven(fs, "health-port") {
-		s.HealthPort = publishedHealthPort(project)
-	}
+	return publishedHealthPort(project)
+}
+
+func saveGivenAutoUpdate(fs *flag.FlagSet, composeFile string, enabled bool) error {
 	if !flagGiven(fs, "auto-update") {
-		current := project.Project.Services[ark.SchedulerService]
-		s.NoAutoUpdate = runtime.ServiceEnvValue(current, "ARK_SCHEDULER_AUTO_UPDATE") == "false"
+		return nil
 	}
-	return s
+	if err := cliupdate.SaveAutoUpdate(update.StateDir(composeFile), enabled); err != nil {
+		return fmt.Errorf("Error: could not save the auto-update setting: %w", err)
+	}
+	return nil
 }
 
 // RunDisableScheduler stops and removes the ark-scheduler service and its block in the compose file.
@@ -110,9 +111,12 @@ func RunDisableScheduler(d *core.AppDeps, args []string) error {
 	return nil
 }
 
-// schedulerComposeDir returns the absolute compose dir, failing when the compose file is a symlink to a file
-// outside it (the scheduler mounts only the compose dir).
+// schedulerComposeDir returns the absolute compose dir, failing when the compose file is missing or a symlink to a
+// file outside it (the scheduler mounts only the compose dir).
 func schedulerComposeDir(composeFile string) (string, error) {
+	if err := compose.RequireComposeFile(composeFile); err != nil {
+		return "", err
+	}
 	abs, err := filepath.Abs(composeFile)
 	if err != nil {
 		return "", err

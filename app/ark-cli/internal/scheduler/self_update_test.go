@@ -6,6 +6,7 @@ package scheduler
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -16,6 +17,7 @@ import (
 
 	"pkg/ark"
 	"pkg/ark/arktest"
+	"pkg/ark/cliupdate"
 	"pkg/ark/schedule"
 	"pkg/ark/update"
 )
@@ -42,13 +44,21 @@ func selfUpdateFakes(launched *[]string, stop func()) (*arktest.MockCompose, *ar
 	return compose, engine
 }
 
+func composeFileWithAutoUpdateEnabled(t *testing.T) string {
+	t.Helper()
+	composeFile := filepath.Join(t.TempDir(), "docker-compose.yaml")
+	if err := cliupdate.SaveAutoUpdate(update.StateDir(composeFile), true); err != nil {
+		t.Fatal(err)
+	}
+	return composeFile
+}
+
 func TestRunSchedulerHandsNewerReleaseToRecreateContainer(t *testing.T) {
-	testutil.SetEnv(t, "ARK_SCHEDULER_AUTO_UPDATE", "")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	var launched []string
 	testutil.CaptureStdout(t, func() {
-		withSchedulerDeps(t, ctx, schedule.New(t.TempDir(), nil), nil, func() {
+		withSchedulerDeps(t, ctx, schedule.New(filepath.Dir(composeFileWithAutoUpdateEnabled(t)), nil), nil, func() {
 			d := core.CurrentAppDeps()
 			d.Version = "1.0.0"
 			d.ComposeService, d.Engine = selfUpdateFakes(&launched, cancel)
@@ -84,7 +94,7 @@ func TestSelfUpdateWaitsWhileScheduleRuns(t *testing.T) {
 		}}
 	go func() { defer close(done); runner.CatchUp(ctx, time.Now()) }()
 	<-started
-	u := &selfUpdater{d: &core.AppDeps{ComposeService: compose, Engine: engine}, whenIdle: runner.WhenIdle, resubscribe: func() {}}
+	u := &selfUpdater{d: &core.AppDeps{ComposeService: compose, Engine: engine}, composeFile: composeFileWithAutoUpdateEnabled(t), whenIdle: runner.WhenIdle, resubscribe: func() {}}
 	testutil.CaptureStdout(t, func() { u.check(ctx, ark.Version{Major: 1}) })
 	if len(launched) != 0 {
 		t.Fatalf("launched = %q during a schedule run", launched)

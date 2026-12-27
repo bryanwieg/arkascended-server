@@ -202,16 +202,16 @@ shows the new ARK version and each instance gets a line
 | `--restart` | `false` | Alias for `--rollout`. |
 | `--compose-file` | | |
 
-Rollout, per instance in name order: stop (save), `pre-update` backup, switch
+Rollout, per recipe version, then per instance in name order: stop (save), `pre-update` backup, switch
 compose tag, start, wait for ready; each step prints a line. Each instance's
 rollout holds its instance lock from the stop to the end; when a backup or
 another operation holds it, prints `Waiting for backup lock: <instance>` and
 waits up to 15 minutes, then fails. On failure: switch
 compose back, restore the pre-update backup, start the old image, print
 `Update of <name> to <new> failed; rolled back to <old>: <reason>`, skip the
-remaining instances, exit 1. A failed build changes nothing: its error names the
+remaining instances, exit 1. A failed build ends the run: its error names the
 cause (e.g. `SteamCMD download failed: state is 0x6`) and ends with
-`no instances were changed`.
+`no instances were changed`, unless instances on another recipe were already switched.
 
 ### update cli
 
@@ -219,16 +219,39 @@ Install the newest `ark-cli` release of the current major version over the
 running binary, after checking its SHA-256. When the binary cannot be replaced
 (e.g. it belongs to root), it is downloaded to your cache folder and the
 `sudo install` command to run is printed. A new major version is only named, with
-its URL: install it by hand.
+its URL: install it by hand. Then a project's scheduler on the published image is
+moved to the newest image of that major, unless a schedule is running.
 
 | Flag | Default | Description |
 |---|---|---|
 | `--check` | `false` | Only print the current, newest in major and newest overall versions. |
+| `--compose-file` | | |
 
-Every other command except `run scheduler` does the same at its start, then runs
-on the new version. It asks GitHub at most once an hour, prints only to stderr,
-and only warns when it cannot replace the binary. `ARK_SKIP_UPDATE_CHECK=1` turns
+Every other command except `run scheduler` checks for a new release at its start.
+With [auto-update](#enable--disable-auto-update) on for the project (default off) it installs
+the release and runs on it. It asks GitHub at most once an hour, prints only to stderr,
+and only warns when auto-update is off or it cannot replace the binary. `ARK_SKIP_UPDATE_CHECK=1` turns
 this off; `dev` builds never do it.
+
+### enable / disable auto-update
+
+Choose whether `ark-cli` and the [scheduler](#run-scheduler) install new releases
+of their major version themselves. Off by default.
+
+```bash
+ark-cli enable auto-update
+ark-cli disable auto-update
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `--compose-file` | | |
+
+The choice is saved per project as `auto_update: true` or `false` in
+`<compose dir>/.ark-manage/config.yaml` and applies without restarting the
+scheduler. You can edit the file by hand, but these commands replace it, so
+comments in it are lost. A file that cannot be read counts as off, with a warning
+that names it.
 
 ### remove instance
 
@@ -789,7 +812,7 @@ to your crontab, when a `crontab` binary exists; other crontab entries stay.
 |---|---|---|
 | `--health-port` | current published port, else `8099` | Host port publishing the health endpoint (container port 8099). `0`: not published. |
 | `--image` | the published image | Run this image instead; it is not pulled first, and a later run without the flag goes back to the published one. Required for `dev` builds of `ark-cli`. |
-| `--auto-update` | current setting, else `true` | `false` turns the scheduler's [self-update](#run-scheduler) off. |
+| `--auto-update` | current setting, else `false` | Whether [`ark-cli`](#update-cli) and the [scheduler](#run-scheduler) update themselves; same setting as `enable`/`disable auto-update`. |
 | `--compose-file` | | |
 
 ```sh
@@ -819,7 +842,7 @@ next to it, or a restart by the scheduler recreates the instance with other
 values. The compose file must not interpolate a variable the scheduler service
 sets itself: `HOME`, `TMPDIR`, `TZ`, `DOCKER_HOST`, `COMPOSE_FILE`,
 `COMPOSE_PROJECT_NAME`, `ARK_CONTAINER_RUNTIME`, `ARK_BACKUP_DIR`,
-`ARK_LOG_RETENTION_DAYS`, `ARK_SCHEDULER_AUTO_UPDATE`, `ARK_UPDATE_WEBHOOK_URL`.
+`ARK_LOG_RETENTION_DAYS`, `ARK_UPDATE_WEBHOOK_URL`.
 Inside the scheduler those resolve to its own values, whatever `.env` says.
 
 The service it writes:
@@ -840,7 +863,6 @@ The service it writes:
   are yours. Rootless Docker and Podman: container root, which is your user.
 - Healthcheck `ark-cli check scheduler`, every minute (start period 3m).
 - `ARK_LOG_RETENTION_DAYS` when set on the host (rerun `enable scheduler` after changing it).
-- `ARK_SCHEDULER_AUTO_UPDATE=false` with `--auto-update=false`.
 - Container log saving into `<compose dir>/logs/<service>/` (see [run scheduler](#run-scheduler)).
 - On Docker only, a `logging:` cap (`driver: local`, `max-size: 50m`, `max-file: "3"`) on `ark-scheduler` and on each instance service that has no `logging:` key. An instance gets it at its next recreation. Under rootless Podman no `logging:` key is written.
 
@@ -867,7 +889,7 @@ each run's `START`/`SUCCESS`/`FAIL` line, `Health: healthy` or
 `Restarting <instance>: <checks>`. Uses `COMPOSE_FILE` or
 `./docker-compose.yaml`.
 
-Self-update: at start and once an hour a scheduler on
+Self-update, when auto-update is on: at start and once an hour a scheduler on
 `ghcr.io/bryanwieg/ark-cli:<its major>` pulls that image. When it holds another
 version and no schedule is running, a one-off container (`run scheduler
 --recreate`) recreates the service on it. On any other image it never updates
@@ -887,7 +909,7 @@ the detail; empty for a report stored by an older `ark-cli`), then the last
 self-update check and recent automatic restarts. Exit 1
 when the report is missing, older than 5 minutes, or unhealthy. Only warns when
 the scheduler runs a locally built image of an older `ark-cli` or another major
-version than this `ark-cli`, when its self-update is off, or when its last
+version than this `ark-cli`, or when its last
 self-update check failed. The service uses it as its Docker healthcheck.
 
 | Flag | Default | Description |

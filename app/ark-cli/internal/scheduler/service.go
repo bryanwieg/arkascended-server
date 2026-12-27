@@ -32,8 +32,6 @@ type ServiceSettings struct {
 	WebhookURL  string // ARK_UPDATE_WEBHOOK_URL when set, else ""
 	// LogRetentionDays is ARK_LOG_RETENTION_DAYS when set, else "" (the scheduler's default applies).
 	LogRetentionDays string
-	// Only true writes ARK_SCHEDULER_AUTO_UPDATE, as false.
-	NoAutoUpdate bool
 }
 
 // HealthContainerPort is the scheduler's health endpoint port inside the container.
@@ -220,9 +218,6 @@ func serviceEnv(s ServiceSettings) []string {
 	}
 	if s.LogRetentionDays != "" {
 		env = append(env, "ARK_LOG_RETENTION_DAYS="+s.LogRetentionDays)
-	}
-	if s.NoAutoUpdate {
-		env = append(env, "ARK_SCHEDULER_AUTO_UPDATE=false")
 	}
 	return env
 }

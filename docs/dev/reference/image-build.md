@@ -42,7 +42,7 @@ Triggers:
   current build with this recipe. Any other missing tag asks for
   `update instance --rollout`.
 - `ark-cli update instance`: Steam has a newer build, or the image's `io.ark.recipe`
-  differs from the resolved recipe's ID.
+  differs from the resolved recipe's ID (see [update check](#update-check)).
 
 `BuildLocalImage` (`app/pkg/ark/update/build.go`) returns at once if
 `ark-server:<build-id>-<recipe-id>` exists. Otherwise it takes the `image-build`
@@ -280,7 +280,8 @@ Knobs (all optional):
 public build ID and its
 `io.ark.recipe` with the resolved recipe's ID. Either differing means an update:
 the CLI builds the new image. An image whose `io.ark.recipe.version` is newer than
-the resolved recipe's is kept. *Why:* two `ark-cli` versions (host and scheduler)
+the resolved recipe's is updated only for a new ARK build, with that newer recipe
+(`blocked` when it needs a newer `ark-cli`). *Why:* two `ark-cli` versions (host and scheduler)
 would otherwise rebuild each other's image in turn. With `--rollout` it then stops, takes a `pre-update`
 backup, switches compose to the new tag, starts and waits; on failure it switches
 compose back, restores the backup and starts the old image.

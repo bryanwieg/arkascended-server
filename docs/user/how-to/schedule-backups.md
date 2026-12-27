@@ -19,9 +19,9 @@ Run it once. It pulls the image `ghcr.io/bryanwieg/ark-cli:<major>` for your
 project, so tools that show the project (Komodo, `docker compose ps`) show
 it too; `list instances` and `--instance all` ignore it.
 
-The scheduler checks for a newer release of its major version once an hour and
-updates itself when no schedule is running; `enable scheduler
---auto-update=false` turns that off. Rerun `ark-cli enable scheduler` after
+After `ark-cli enable auto-update`, the scheduler checks for a newer release of
+its major version once an hour and updates itself when no schedule is running,
+and `ark-cli` on the host updates itself too. Rerun `ark-cli enable scheduler` after
 upgrading `ark-cli` to a new major version; `check scheduler` warns when the two
 differ.
 
@@ -39,8 +39,8 @@ Before enabling, check two things:
   it. The scheduler does not see your shell's environment, so an automatic
   restart would otherwise recreate an instance with other values. Do not use
   `HOME`, `TMPDIR`, `TZ`, `DOCKER_HOST`, `COMPOSE_FILE`,
-  `COMPOSE_PROJECT_NAME`, `ARK_CONTAINER_RUNTIME`, `ARK_BACKUP_DIR`,
-  `ARK_SCHEDULER_AUTO_UPDATE` or `ARK_UPDATE_WEBHOOK_URL` in
+  `COMPOSE_PROJECT_NAME`, `ARK_CONTAINER_RUNTIME`, `ARK_BACKUP_DIR`
+  or `ARK_UPDATE_WEBHOOK_URL` in
   `${VAR}` references: the scheduler sets these itself, whatever `.env` says.
 - `docker-compose.yaml` must be a regular file in that directory, not a link
   to a file elsewhere: the scheduler mounts only the compose directory.
@@ -120,7 +120,8 @@ ark-cli create schedule update --instance all --name nightly-update --cron "0 6 
   stop can leave the instance stopped, and later runs then record `skipped`
   until you start it.
 - The first failed or rolled-back target ends the run; the remaining targets
-  are skipped with a warning.
+  are skipped with a warning. A target that only needs a newer `ark-cli` does
+  not end the run, but the run is recorded as failed.
 - When Steam cannot be reached, the run records success and the table shows a
   warning row for the instance.
 - A build downloads the server files and can take hours. Schedules run one at

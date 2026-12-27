@@ -1,6 +1,10 @@
 package update
 
 import (
+	"errors"
+	"fmt"
+	"strings"
+
 	"ark-cli/internal/compose"
 	"ark-cli/internal/core"
 
@@ -71,41 +75,33 @@ func runUpdateCommand(req UpdateCommandRequest) error {
 	if err := compose.RequireComposeFile(composeFile); err != nil {
 		return err
 	}
-	composeProject, err := core.CurrentAppDeps().ComposeService.LoadProject(core.CurrentAppDeps().Context(), composeFile)
+	rows, recipe, err := planImageUpdates(composeFile, req.Target)
 	if err != nil {
 		return err
 	}
-	project := composeProject.Project
-	services, err := resolveUpdateTargetServices(composeProject, req.Target)
-	if err != nil {
-		return err
-	}
-
-	recipe, err := core.CurrentAppDeps().UpdateService.ResolveRecipe(core.CurrentAppDeps().Context(), update.StateDir(composeFile))
-	if err != nil {
-		return err
-	}
-	rows, updates, err := planAndApplyImageUpdates(project, services, composeFile, req, recipe)
-	if err != nil {
-		return err
-	}
-	printImageUpdateTable(rows)
-	for _, u := range updates {
-		core.Infof("%s\n", u.summary())
-	}
-
 	if req.CheckOnly {
+		printImageUpdateTable(rows)
 		return nil
 	}
-	if req.Restart || req.Rollout {
-		err := rolloutUpdatedInstances(composeFile, updates)
-		// A successful rollout drops the instance's rollback image; remove it now that no container uses it.
+	cleanup, runErr := applyImageUpdates(composeFile, rows, req.Restart || req.Rollout)
+	if cleanup {
 		compose.RemoveOldImages(core.CurrentAppDeps(), composeFile, &recipe)
-		return err
 	}
-	for _, u := range updates {
-		core.Infof("Built %s. Switch with: ark-cli update instance --instance %s --rollout\n", u.To, u.Instance)
+	if err := blockedUpdateError(rows); err != nil {
+		return errors.Join(runErr, err)
 	}
-	compose.RemoveOldImages(core.CurrentAppDeps(), composeFile, &recipe)
-	return nil
+	return runErr
+}
+
+func blockedUpdateError(rows []update.PlanRow) error {
+	var blocked []string
+	for _, row := range rows {
+		if row.Action == update.ActionBlocked {
+			blocked = append(blocked, row.Instance)
+		}
+	}
+	if len(blocked) == 0 {
+		return nil
+	}
+	return fmt.Errorf("Error: update blocked for %s: %w. Run 'ark-cli update cli'.", strings.Join(blocked, ", "), update.ErrCLITooOld)
 }

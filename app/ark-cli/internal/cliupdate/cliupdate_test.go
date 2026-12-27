@@ -15,6 +15,7 @@ import (
 	"time"
 
 	pkgcliupdate "pkg/ark/cliupdate"
+	"pkg/ark/update"
 )
 
 const (
@@ -61,6 +62,15 @@ func installOldBinary(t *testing.T, dir string) string {
 	return binary
 }
 
+func enableAutoUpdate(t *testing.T, projectDir string) {
+	t.Helper()
+	composeFile := filepath.Join(projectDir, "docker-compose.yaml")
+	t.Setenv("COMPOSE_FILE", composeFile)
+	if err := pkgcliupdate.SaveAutoUpdate(update.StateDir(composeFile), true); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCheckAtStartInstallsAndRerunsTheCommand(t *testing.T) {
 	if dir := os.Getenv("ARK_TEST_INSTALL_DIR"); dir != "" {
 		CheckAtStart(releaseDeps(dir, newBinary, newBinary, new([]string)), []string{"list", "instances"})
@@ -68,6 +78,7 @@ func TestCheckAtStartInstallsAndRerunsTheCommand(t *testing.T) {
 	}
 	dir := t.TempDir()
 	installOldBinary(t, dir)
+	enableAutoUpdate(t, dir)
 	t.Setenv("ARK_SKIP_UPDATE_CHECK", "")
 	child := exec.Command(os.Args[0], "-test.run=^TestCheckAtStartInstallsAndRerunsTheCommand$")
 	child.Env = append(os.Environ(), "ARK_TEST_INSTALL_DIR="+dir)
@@ -82,6 +93,7 @@ func TestCheckAtStartInstallsAndRerunsTheCommand(t *testing.T) {
 func TestCheckAtStartKeepsTheBinaryOnAChecksumMismatchAndWaitsBeforeRetrying(t *testing.T) {
 	dir := t.TempDir()
 	binary := installOldBinary(t, dir)
+	enableAutoUpdate(t, dir)
 	t.Setenv("ARK_SKIP_UPDATE_CHECK", "")
 	var requested []string
 	// The download cannot be executed, so installing it by mistake leaves this process running to report it.

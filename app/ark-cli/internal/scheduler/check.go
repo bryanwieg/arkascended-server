@@ -15,7 +15,6 @@ import (
 
 	"pkg/ark"
 	"pkg/ark/health"
-	"pkg/ark/runtime"
 	"pkg/ark/schedule"
 )
 
@@ -103,8 +102,7 @@ func warnImageMismatch(d *core.AppDeps, composeFile string) {
 	if err != nil || !project.HasScheduler() {
 		return
 	}
-	service := project.Project.Services[ark.SchedulerService]
-	image := service.Image
+	image := project.Project.Services[ark.SchedulerService].Image
 	if legacyImageRE.MatchString(image) {
 		core.Warnf("Warning: the scheduler runs %s, which is no longer updated; run 'ark-cli enable scheduler' to switch it to the published image\n", image)
 		return
@@ -112,9 +110,6 @@ func warnImageMismatch(d *core.AppDeps, composeFile string) {
 	release := releaseImageRE.FindStringSubmatch(image)
 	if release == nil {
 		return
-	}
-	if runtime.ServiceEnvValue(service, "ARK_SCHEDULER_AUTO_UPDATE") == "false" {
-		core.Warnf("Warning: the scheduler's self-update is off; run 'ark-cli enable scheduler --auto-update=true' to turn it on\n")
 	}
 	version, err := ark.ParseVersion(d.Version)
 	if err != nil {

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -145,6 +146,11 @@ func TestCheckAtStartKeepsTheBinaryWithoutASavedChoice(t *testing.T) {
 	}
 }
 
+type schedulerUpCall struct {
+	composeFile string
+	services    []string
+}
+
 func TestUpdateCLIRecreatesOnlyAnIdlePublishedScheduler(t *testing.T) {
 	dir := t.TempDir()
 	installOldBinary(t, dir)
@@ -158,10 +164,10 @@ func TestUpdateCLIRecreatesOnlyAnIdlePublishedScheduler(t *testing.T) {
 		service.Image = image
 		project.Project.Services[ark.SchedulerService] = service
 	}
-	var upCalls []string // each as "<compose file>: <services>"
+	var upCalls []schedulerUpCall
 	compose := arktest.NewMemoryCompose(project)
 	compose.UpFn = func(_ context.Context, file string, services []string, _ ark.UpOptions) error {
-		upCalls = append(upCalls, file+": "+strings.Join(services, " "))
+		upCalls = append(upCalls, schedulerUpCall{composeFile: file, services: services})
 		return nil
 	}
 	deps := releaseDeps(dir, "released binary", "released binary", new([]string))
@@ -178,8 +184,8 @@ func TestUpdateCLIRecreatesOnlyAnIdlePublishedScheduler(t *testing.T) {
 
 	setImage("example.org/own-scheduler:1")
 	updateCLI()
-	if !slices.Equal(upCalls, []string{}) {
-		t.Fatalf("another image: Up calls %q, want none", upCalls)
+	if len(upCalls) != 0 {
+		t.Fatalf("another image: Up calls %+v, want none", upCalls)
 	}
 	setImage("ghcr.io/bryanwieg/ark-cli:0")
 	release, err := deps.ScheduleService.ForComposeFile(composeFile).AcquireLock("nightly")
@@ -187,12 +193,12 @@ func TestUpdateCLIRecreatesOnlyAnIdlePublishedScheduler(t *testing.T) {
 		t.Fatal(err)
 	}
 	updateCLI()
-	if !slices.Equal(upCalls, []string{}) {
-		t.Fatalf("while a schedule runs: Up calls %q, want none", upCalls)
+	if len(upCalls) != 0 {
+		t.Fatalf("while a schedule runs: Up calls %+v, want none", upCalls)
 	}
 	release()
 	updateCLI()
-	if !slices.Equal(upCalls, []string{composeFile + ": " + ark.SchedulerService}) {
-		t.Fatalf("idle: Up calls %q, want one for the scheduler alone", upCalls)
+	if want := []schedulerUpCall{{composeFile: composeFile, services: []string{ark.SchedulerService}}}; !reflect.DeepEqual(upCalls, want) {
+		t.Fatalf("idle: Up calls %+v, want one for the scheduler alone", upCalls)
 	}
 }

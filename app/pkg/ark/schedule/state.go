@@ -84,8 +84,8 @@ func (s *Service) LoadRunState(name string) (RunState, bool) {
 	return state, true
 }
 
-// AcquireLock takes the kernel lock for the named schedule without waiting.
-// The release function unlocks it; the lock file stays.
+// AcquireLock takes the kernel lock for the named schedule without waiting; a held lock's error wraps
+// filelock.ErrHeld. The release function unlocks it; the lock file stays.
 func (s *Service) AcquireLock(name string) (func(), error) {
 	path := s.LockPath(name)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -96,7 +96,7 @@ func (s *Service) AcquireLock(name string) (func(), error) {
 		return nil, err
 	}
 	if held {
-		return nil, fmt.Errorf("Error: schedule lock held: %s", name)
+		return nil, fmt.Errorf("Error: schedule %w: %s", filelock.ErrHeld, name)
 	}
 	return release, nil
 }

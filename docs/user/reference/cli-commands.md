@@ -228,10 +228,30 @@ moved to the newest image of that major, unless a schedule is running.
 | `--compose-file` | | |
 
 Every other command except `run scheduler` checks for a new release at its start.
-With auto-update on for the project (`enable auto-update`; default off) it installs
+With [auto-update](#enable--disable-auto-update) on for the project (default off) it installs
 the release and runs on it. It asks GitHub at most once an hour, prints only to stderr,
 and only warns when auto-update is off or it cannot replace the binary. `ARK_SKIP_UPDATE_CHECK=1` turns
 this off; `dev` builds never do it.
+
+### enable / disable auto-update
+
+Choose whether `ark-cli` and the [scheduler](#run-scheduler) install new releases
+of their major version themselves. Off by default.
+
+```bash
+ark-cli enable auto-update
+ark-cli disable auto-update
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `--compose-file` | | |
+
+The choice is saved per project as `auto_update: true` or `false` in
+`<compose dir>/.ark-manage/config.yaml` and applies without restarting the
+scheduler. You can edit the file by hand, but these commands replace it, so
+comments in it are lost. A file that cannot be read counts as off, with a warning
+that names it.
 
 ### remove instance
 

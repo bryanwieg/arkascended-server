@@ -185,6 +185,8 @@ type buildRig struct {
 	// prunes: "after N builds" for each build-cache listing, then each pruned record ID.
 	prunes   []string
 	pruneErr error
+	// pruneFrees: disk space each pruned record frees.
+	pruneFrees int64
 }
 
 func (r *buildRig) service() *Service {
@@ -251,6 +253,7 @@ func (r *buildRig) service() *Service {
 				return 0, r.pruneErr
 			}
 			r.prunes = append(r.prunes, id)
+			r.free += r.pruneFrees
 			i := slices.IndexFunc(r.cache, func(c ark.BuildCacheRecord) bool { return c.ID == id })
 			return r.cache[i].Size, nil
 		},
@@ -448,8 +451,8 @@ func TestBuildLocalImageBuildsTheFilesImage(t *testing.T) {
 	})
 }
 
-// TestBuildLocalImagePrunesArkBuildCache: every build attempt past the files step, built,
-// reused or failed, ends by pruning ARK's build cache once: the ark-files/ record and the
+// TestBuildLocalImagePrunesArkBuildCache: an attempt that needs disk space first prunes ARK's
+// build cache, and every attempt past the files step, built, reused or failed, ends by pruning it: the ark-files/ record and the
 // context upload created during the attempt, not one from before it; a failed prune is a warning.
 func TestBuildLocalImagePrunesArkBuildCache(t *testing.T) {
 	built := BuildResult{Image: LocalImageRef("200", testRecipe), BuildID: "200", Version: "98.6", Built: true}
@@ -464,16 +467,16 @@ func TestBuildLocalImagePrunesArkBuildCache(t *testing.T) {
 		wantPrunes string
 		wantLog    string
 	}{
-		{name: "full build", wantResult: built, wantPrunes: "[after 4 builds upload files]",
+		{name: "full build", wantResult: built, wantPrunes: "[after 0 builds after 4 builds upload files]",
 			wantLog: "level=INFO msg=\"removed the server files build cache\" " + uploadAndFiles},
 		{name: "reuse build", reuse: true, wantResult: built, wantPrunes: "[after 2 builds]"},
 		{name: "files build fails after its upload", failTag: LocalFilesImageRef("200", testRecipe),
-			wantErr: "server files image build failed: build failed", wantPrunes: "[after 2 builds upload]",
+			wantErr: "server files image build failed: build failed", wantPrunes: "[after 0 builds after 2 builds upload]",
 			wantLog: "level=INFO msg=\"removed the server files build cache\" reclaimed_bytes=12884901888"},
 		{name: "stage 1 fails after the files build", failTag: "ark-server:base",
-			wantErr: "base image build failed: build failed", wantPrunes: "[after 3 builds upload files]",
+			wantErr: "base image build failed: build failed", wantPrunes: "[after 0 builds after 3 builds upload files]",
 			wantLog: "level=INFO msg=\"removed the server files build cache\" " + uploadAndFiles},
-		{name: "prune fails", pruneErr: errors.New("daemon gone"), wantResult: built, wantPrunes: "[after 4 builds]",
+		{name: "prune fails", pruneErr: errors.New("daemon gone"), wantResult: built, wantPrunes: "[after 0 builds after 4 builds]",
 			wantLog: "level=WARN msg=\"could not remove the server files build cache\" error=\"daemon gone\""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -502,6 +505,17 @@ func TestBuildLocalImagePrunesArkBuildCache(t *testing.T) {
 				t.Fatalf("logs %q, want no build cache message", logs.String())
 			}
 		})
+	}
+}
+
+// TestBuildLocalImageFreesRemovedImagesBeforeTheDiskCheck: a host too full to build recovers
+// when the build cache holds the layers of removed images.
+func TestBuildLocalImageFreesRemovedImagesBeforeTheDiskCheck(t *testing.T) {
+	r := newBuildRig()
+	r.free, r.pruneFrees = 50<<30, 72<<30
+	r.cache = []ark.BuildCacheRecord{{ID: "removed", Description: "from local ", CreatedAt: time.Now().Add(-240 * time.Hour)}}
+	if _, err := r.service().BuildLocalImage(context.Background(), t.TempDir(), testRecipe); err != nil {
+		t.Fatal(err)
 	}
 }
 

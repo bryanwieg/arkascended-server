@@ -114,9 +114,16 @@ const contextAnchorWindow = time.Hour
 // minContextRecordSize keeps small context uploads of other projects' builds out.
 const minContextRecordSize = 1 << 30
 
-// pruneArkBuildCache prunes ARK's build-cache records: the ark-files/ steps, and
+// localImagePrefix starts the description of the records BuildKit makes for the layers of
+// a local image a build starts FROM. With Docker's classic image store (overlay2) the
+// description doesn't name the image, the size is 0, and each record keeps its layer on
+// disk after the image is removed.
+const localImagePrefix = "from local "
+
+// pruneArkBuildCache prunes ARK's build-cache records: the ark-files/ steps,
 // unused context uploads of at least 1 GiB created in the hour before a local
-// server-files image's creation or, when since is set, between since and now.
+// server-files image's creation or, when since is set, between since and now, and
+// unused localImagePrefix records, except those another project's step is built on.
 // Every record built on one goes with it, children first. Returns the bytes
 // reclaimed, also when an error stops it.
 func (s *Service) pruneArkBuildCache(ctx context.Context, since time.Time) (int64, error) {
@@ -141,7 +148,11 @@ func (s *Service) pruneArkBuildCache(ctx context.Context, since time.Time) (int6
 	if !since.IsZero() {
 		windows = append(windows, window{since, time.Now()})
 	}
+	others := underOtherSteps(records)
 	isArks := func(r ark.BuildCacheRecord) bool {
+		if strings.HasPrefix(r.Description, localImagePrefix) {
+			return !r.InUse && !others[r.ID]
+		}
 		if strings.Contains(r.Description, "ark-files/") {
 			return true
 		}
@@ -154,6 +165,20 @@ func (s *Service) pruneArkBuildCache(ctx context.Context, since time.Time) (int6
 		})
 	}
 
+	var reclaimed int64
+	for _, id := range childrenFirst(records, isArks) {
+		freed, err := s.engine.PruneBuildCacheRecord(ctx, id)
+		if err != nil {
+			return reclaimed, err
+		}
+		reclaimed += freed
+	}
+	return reclaimed, nil
+}
+
+// childrenFirst returns the IDs of the records want selects and of every record built on
+// one, in an order the daemon can prune them in.
+func childrenFirst(records []ark.BuildCacheRecord, want func(ark.BuildCacheRecord) bool) []string {
 	children := map[string][]string{}
 	for _, r := range records {
 		for _, p := range r.Parents {
@@ -176,19 +201,38 @@ func (s *Service) pruneArkBuildCache(ctx context.Context, since time.Time) (int6
 		order = append(order, id)
 	}
 	for _, r := range records {
-		if isArks(r) {
+		if want(r) {
 			visit(r.ID)
 		}
 	}
-	var reclaimed int64
-	for _, id := range order {
-		freed, err := s.engine.PruneBuildCacheRecord(ctx, id)
-		if err != nil {
-			return reclaimed, err
-		}
-		reclaimed += freed
+	return order
+}
+
+// underOtherSteps returns the IDs of the records that a step of another project's build
+// is built on, directly or not. Every step ARK builds on a local image names ark-user or
+// ark-files/, except base.dockerfile's, which count as another project's.
+func underOtherSteps(records []ark.BuildCacheRecord) map[string]bool {
+	parents := map[string][]string{}
+	for _, r := range records {
+		parents[r.ID] = r.Parents
 	}
-	return reclaimed, nil
+	under := map[string]bool{}
+	var mark func(ids []string)
+	mark = func(ids []string) {
+		for _, id := range ids {
+			if !under[id] {
+				under[id] = true
+				mark(parents[id])
+			}
+		}
+	}
+	for _, r := range records {
+		d := r.Description
+		if !strings.HasPrefix(d, localImagePrefix) && !strings.Contains(d, "ark-user") && !strings.Contains(d, "ark-files/") {
+			mark(r.Parents)
+		}
+	}
+	return under
 }
 
 // splitImageRef returns an image reference's repository and its "repo:tag" form as

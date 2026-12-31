@@ -47,7 +47,8 @@ Triggers:
 `BuildLocalImage` (`app/pkg/ark/update/build.go`) returns at once if
 `ark-server:<build-id>-<recipe-id>` exists. Otherwise it takes the `image-build`
 lock in `.ark-manage/locks` (rechecks the image inside it). Unless the files image
-is reused (step 1), it then requires `ARK_BUILD_REQUIRED_FREE_GB` (default 70) GiB
+is reused (step 1), it then prunes ARK's build-cache records (step 5), so a host filled
+by them recovers, and requires `ARK_BUILD_REQUIRED_FREE_GB` (default 70) GiB
 free in `.ark-manage`, minus the size of the SteamCMD cache already in `.ark-manage/build/work/cache`.
 
 Recipe ID (`Recipe.ID()`): first 12 hex chars of a SHA-256 over every
@@ -94,6 +95,9 @@ Steps:
      `http url http://build-context-` or equal to `copy /context /`) of at least
      1 GiB created in the hour before a local `ark-server-files` image's creation
      time (`ImageCreated`) or, during a build, since that attempt started;
+   - every unused `from local` record, except those a step of another project's build
+     is built on (a step whose text names neither `ark-user` nor `ark-files/`; the steps
+     of `base.dockerfile` count as such);
    - every record built on one of those.
 
    The records come from `ContainerEngine.BuildCacheRecords` and are removed one
@@ -101,7 +105,10 @@ Steps:
    while one built on it exists). *Why:* the files image holds the server files,
    so BuildKit's ~12 GB copy of them and the ~12.5 GB context upload are never
    reused; a files build that fails after its upload leaves no files image to
-   anchor the window, so the attempt's start anchors it too. Other projects' cache
+   anchor the window, so the attempt's start anchors it too. BuildKit makes a `from
+   local` record for each layer of a local image a build starts `FROM`; with Docker's
+   classic image store (`overlay2`) it keeps that layer on disk after the image is
+   removed, and reports its size as 0. Other projects' cache
    on the daemon is left alone, except a large unused context upload inside the
    window (see [design decisions](../explanation/design-decisions.md)). A failed
    prune only logs a warning.

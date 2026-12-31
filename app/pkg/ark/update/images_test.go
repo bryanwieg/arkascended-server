@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -257,6 +260,24 @@ func (f *fakeBuildCache) engine() *arktest.MockEngine {
 	}
 }
 
+// TestArkDockerfileStepsAreRecognizable: underOtherSteps takes a step without these names for
+// another project's, so the layers it is built on would stay on disk.
+func TestArkDockerfileStepsAreRecognizable(t *testing.T) {
+	for _, name := range []string{"dockerfile", "dockerfile.files", "dockerfile.labels"} {
+		data, err := os.ReadFile(filepath.Join("../../../../container", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for line := range strings.Lines(strings.ReplaceAll(string(data), "\\\n", " ")) {
+			instruction, _, _ := strings.Cut(line, " ")
+			if slices.Contains([]string{"RUN", "COPY", "ADD", "WORKDIR"}, instruction) &&
+				!strings.Contains(line, "ark-user") && !strings.Contains(line, "ark-files/") {
+				t.Errorf("%s: step names neither ark-user nor ark-files/: %s", name, line)
+			}
+		}
+	}
+}
+
 func TestPruneArkBuildCacheSelectsOnlyArkRecords(t *testing.T) {
 	const gib = int64(1) << 30
 	now := time.Now()
@@ -337,6 +358,29 @@ func TestPruneArkBuildCacheSelectsOnlyArkRecords(t *testing.T) {
 		}
 		if _, err := run(t, f, time.Time{}); err != nil || !slices.Equal(slices.Sorted(slices.Values(f.pruned)), []string{"files", "http"}) {
 			t.Fatalf("pruned %v, err %v", f.pruned, err)
+		}
+	})
+
+	t.Run("records of local images go, except under another project's step", func(t *testing.T) {
+		const local = "from local "
+		old := now.Add(-30 * 24 * time.Hour)
+		inUse := rec("inuse", local, 0, old)
+		inUse.InUse = true
+		f := &fakeBuildCache{records: []ark.BuildCacheRecord{
+			rec("removed-0", local, 0, old),
+			rec("removed-1", local, 0, old, "removed-0"),
+			rec("base", local, 0, old),
+			rec("arks", local, 0, old, "base"),
+			rec("arks-step", "[runtime 3/3] COPY --chown=ark-user:ark-user scripts/runtime /home/ark-user/scripts/runtime", 9, old, "arks"),
+			rec("others", local, 0, old, "base"),
+			rec("others-step", "[2/2] RUN make", 9, old, "others"),
+			inUse,
+		}}
+		if _, err := run(t, f, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(f.pruned, []string{"removed-1", "removed-0", "arks-step", "arks"}) {
+			t.Fatalf("pruned %v", f.pruned)
 		}
 	})
 

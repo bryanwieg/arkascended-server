@@ -269,6 +269,14 @@ after its upload creates no image to anchor it, and each retry would leave
 another copy). The cost: an unused context record of at least 1 GiB from another
 project inside that window may go too.
 
+BuildKit's `from local` records go as well. *Why:* on Docker's classic image store
+(`overlay2`) each keeps a layer of a local image on disk after the image is removed, about
+13 GB per ARK build. Docker lists them as 0 bytes and leaves them out of `docker system
+df`, and a daemon restart doesn't free them. They don't name their image, so the ones to
+keep are found by the steps built on them. The cost: a build's few small script steps on
+the files image run again. The prune also runs before the free-disk check, because the
+cleanup after an update never runs on a host too full to build.
+
 `ark-cli` drives that container and every image build through the engine API
 (`RunContainer`, `CopyFromImage`, `BuildImage`), not by running
 `container/files/build.sh`. *Why:* the scheduler container has no shell or

@@ -103,6 +103,9 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string, reci
 	}
 	// Reusing the files image downloads nothing, so it needs no room for one.
 	if !reuse {
+		// Build cache can hold the layers of removed images, so free them before measuring:
+		// the cleanup after an update never runs on a host too full to build.
+		s.logArkBuildCachePrune(ctx, time.Time{})
 		if err := s.checkBuildDisk(stateDir); err != nil {
 			return BuildResult{}, err
 		}
@@ -114,15 +117,7 @@ func (s *Service) buildImage(ctx context.Context, stateDir, buildID string, reci
 	// so every attempt from here on, failed or not, ends by removing them. A files
 	// build that fails after its upload leaves no files image to anchor the upload,
 	// so the attempt's start anchors it too.
-	defer func() {
-		reclaimed, err := s.pruneArkBuildCache(ctx, attemptStart)
-		switch {
-		case err != nil:
-			s.logger.Warn("could not remove the server files build cache", "error", err)
-		case reclaimed > 0:
-			s.logger.Info("removed the server files build cache", "reclaimed_bytes", reclaimed)
-		}
-	}()
+	defer s.logArkBuildCachePrune(ctx, attemptStart)
 	if reuse {
 		s.logger.Info("reusing the server files image", "tag", filesImage)
 	} else if err := s.buildFilesImage(ctx, stateDir, contextDir, buildID, recipe, noCache); err != nil {
@@ -310,6 +305,17 @@ func (s *Service) ensureBaseImage(ctx context.Context, contextDir string, recipe
 		return "", fmt.Errorf("Error: base image build failed: %w", err)
 	}
 	return ref, nil
+}
+
+// logArkBuildCachePrune runs pruneArkBuildCache; a failure is only a warning.
+func (s *Service) logArkBuildCachePrune(ctx context.Context, since time.Time) {
+	reclaimed, err := s.pruneArkBuildCache(ctx, since)
+	switch {
+	case err != nil:
+		s.logger.Warn("could not remove the server files build cache", "error", err)
+	case reclaimed > 0:
+		s.logger.Info("removed the server files build cache", "reclaimed_bytes", reclaimed)
+	}
 }
 
 // checkBuildDisk requires ARK_BUILD_REQUIRED_FREE_GB (default 70) GiB free at
